@@ -27,6 +27,7 @@ with each failure and a `rerun:` line.
 | `build` | Release, unsigned; fails if the Release app allows a sealed launch | 15 min |
 | `a11y [--check]` | writes or checks `A11yID.md` | — |
 | `format` | `swift-format lint --strict` on the Swift folders | — |
+| `formal` | TLA+ models in `Verification/`, model-checked with TLC; needs Java (`brew install openjdk`). Skill: `verify-line-pages` | a few s |
 | `check` | format, a11y check, unit, build: run before each commit | — |
 | `all` | check, then journey | — |
 

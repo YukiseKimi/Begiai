@@ -19,6 +19,7 @@ script/test.sh <lane>
   build                       Release, unsigned, and the sealed-launch check
   a11y [--check]              writes A11yID.md from A11yID.swift, or checks it
   format                      swift-format lint --strict on the Swift folders
+  formal                      TLA+ models in Verification/ (needs Java: brew install openjdk)
   check                       format, a11y --check, unit, build: the check before each commit
   all                         check, then journey
 USAGE
@@ -167,6 +168,7 @@ lane_build() {
 lane=${1:-}; shift || true
 case $lane in
   format) lane_format ;;
+  formal) script/test/formal.sh ;;
   a11y) lane_a11y "$@" ;;
   unit) lock; lane_unit "$@" ;;
   journey) lock; lane_journey "$@" ;;
