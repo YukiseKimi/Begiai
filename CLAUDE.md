@@ -51,6 +51,10 @@ stop it. To check a journey for flakiness, use `/journey-repeat`.
   `.claude/worktrees/*`, and a worktree does not have its uncommitted fixes. Before you rely on
   a fix or edit a shared file, check the main checkout's `git status` and `git log --oneline -3`.
 
+- Moving between screens or train lines uses the native iOS push slide: the whole screen moves
+  with the finger, and the line name in the header slides with it. Do not swap content with a
+  flick. With Reduce Motion or VoiceOver on, a chosen line shows at once, without the slide.
+
 ## Gotcha
 
 An `.accessibilityIdentifier` on a container replaces the identifiers of the views inside it,
