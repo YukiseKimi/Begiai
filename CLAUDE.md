@@ -50,8 +50,14 @@ stop it. To check a journey for flakiness, use `/journey-repeat`.
 - Sessions work in several worktrees at once. The main checkout is the repo root, not
   `.claude/worktrees/*`, and a worktree does not have its uncommitted fixes. Before you rely on
   a fix or edit a shared file, check the main checkout's `git status` and `git log --oneline -3`.
+- Moving between screens or train lines uses the native iOS slide: the whole page moves with the
+  finger, and the line name in the header slides with it. No flick-based swaps.
 
 ## Gotcha
 
 An `.accessibilityIdentifier` on a container replaces the identifiers of the views inside it,
 so journeys stop finding them. Put identifiers on leaf views only.
+
+Xcode builds whatever branch the main checkout is on, and the phone keeps its old install.
+Before asking for a test on the iPhone, check the main checkout is on the branch with the
+change, say which commit to test, and ask the user to reinstall.
