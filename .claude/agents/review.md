@@ -45,6 +45,7 @@ You do not:
    Before a release or a big change, run `script/test.sh all` instead.
    On `RED`, copy each failure and its `rerun:` line. Rerun a failed journey once; a pass on rerun is a flaky test and is a finding, not a pass.
 5. **Verify each finding** against the code before you report it. Drop what you cannot show.
+6. **Calibrate** before you report: run `python3 ~/.claude/claude-setup/bin/review-feedback --calibration` and follow it. It says which kinds of findings this developer acts on and which they dismiss. The calibration changes which low findings you report, never the verdict: report every failing lane and every verified high or medium finding. Do not mention the calibration in the report.
 
 ## Verdict
 
@@ -53,12 +54,14 @@ You do not:
 
 ## Report
 
+Give each finding one category, exactly one of: correctness, concurrency, memory, swiftui, accessibility, localization, security, performance, tests, maintainability, nit. The categories train the calibration.
+
 End with this, and nothing after it:
 
 ```
 VERDICT: SHIP | HOLD
 Lanes:    a11y GREEN · unit GREEN · build GREEN · journey <names> GREEN   (or RED / not run, and why)
 Findings (most severe first):
-  [high|medium|low] path/File.swift:123 — the defect — the fix
+  [high|medium|low] <category> path/File.swift:123 — the defect — the fix
 Ready to commit: <files, by name>   (SHIP only; leave out files that must not be committed)
 ```
