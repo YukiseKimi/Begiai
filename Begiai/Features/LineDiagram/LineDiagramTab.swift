@@ -96,6 +96,14 @@ private struct LineDiagramPage: View {
     /// Where the pages are as they slide, for the chips alone: the pages do not read it, so they
     /// are not drawn again on each frame of a slide.
     @State private var progress = PageProgress()
+    /// The line whose name VoiceOver is on: after a swipe up or down on the name, it goes to the
+    /// new line's name, as the old page is hidden from VoiceOver.
+    @AccessibilityFocusState private var focusedLine: String?
+    /// The line VoiceOver's swipe up or down on a name chose. Focus moves to its name once its
+    /// page shows, not when it is chosen: until then the page is hidden from VoiceOver.
+    @State private var focusOnChosen: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -118,8 +126,11 @@ private struct LineDiagramPage: View {
                                     line: line, store: store, engine: engine, now: now,
                                     neighbours: Neighbours(of: line, in: lines),
                                     trains: current ? placed[line.id] ?? [] : [], selection: $selection,
-                                    tapCloses: tapCloses
-                                )
+                                    tapCloses: tapCloses, focusedLine: $focusedLine
+                                ) { name in
+                                    chosenName = name
+                                    focusOnChosen = name
+                                }
                                 .containerRelativeFrame(.horizontal)
                                 // Only the chosen line's page is read out and found by the journeys;
                                 // the pages beside it are built so that they can slide in.
@@ -150,9 +161,23 @@ private struct LineDiagramPage: View {
                         }
                     }
                     .onChange(of: chosen.id, initial: true) { old, new in
-                        // A chip or VoiceOver chose the line: slide to its page.
-                        guard page != new else { return }
-                        if old == new { page = new } else { withAnimation(.snappy) { page = new } }
+                        // A chip or VoiceOver chose the line: slide to its page, or show it at once
+                        // with Reduce Motion, and with VoiceOver, which would otherwise scroll to the
+                        // focused name while the pages slide.
+                        if page != new {
+                            if old == new || reduceMotion || voiceOver {
+                                page = new
+                            } else {
+                                withAnimation(.snappy) { page = new }
+                            }
+                        }
+                        // After the page shows, VoiceOver moves to the name of the line it chose. Any
+                        // other change of line drops the request, so it never moves focus later.
+                        let asked = focusOnChosen
+                        focusOnChosen = nil
+                        if let asked, asked == chosen.name {
+                            Task { focusedLine = asked }
+                        }
                     }
                 } else {
                     ContentUnavailableView(.diagramNoLines, systemImage: "tram")
@@ -201,13 +226,17 @@ private struct LinePage: View {
     let trains: [SpineTrain]
     @Binding var selection: PageSelection?
     let tapCloses: Bool
+    var focusedLine: AccessibilityFocusState<String?>.Binding
+    /// Chooses a line from VoiceOver's swipe up or down on the name.
+    let choose: (String) -> Void
     @Environment(\.linePalette) private var palette
 
     var body: some View {
         ScrollView {
             LineFacts(
                 name: line.name, frequency: engine.frequency(of: line.id, on: ServiceDate(now)),
-                staleSince: engine.timetable.staleSince(on: ServiceDate(now)), neighbours: neighbours)
+                staleSince: engine.timetable.staleSince(on: ServiceDate(now)), neighbours: neighbours,
+                focusedLine: focusedLine, choose: choose)
             LineSpine(
                 stations: store.diagrams[line.id].stations, timetable: engine.timetable,
                 color: palette.color(forLine: line.id),
@@ -245,7 +274,10 @@ private struct LineFacts: View {
     let staleSince: ServiceDate?
     /// The lines VoiceOver's swipe up and down on the name moves to, as a sideways swipe does.
     let neighbours: Neighbours
-    @AppStorage(ChosenLine.key) private var chosenName = ""
+    /// VoiceOver's place on the names.
+    var focusedLine: AccessibilityFocusState<String?>.Binding
+    /// Chooses the line before or after, and moves VoiceOver to its name once its page shows.
+    let choose: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -253,12 +285,15 @@ private struct LineFacts: View {
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: neighbours.next.map { chosenName = $0 }
-                    case .decrement: neighbours.previous.map { chosenName = $0 }
-                    @unknown default: break
-                    }
+                    let line: String? =
+                        switch direction {
+                        case .increment: neighbours.next
+                        case .decrement: neighbours.previous
+                        @unknown default: nil
+                        }
+                    if let line { choose(line) }
                 }
+                .accessibilityFocused(focusedLine, equals: name)
                 .accessibilityIdentifier(A11yID.LineDiagram.page)
             FrequencyText(frequency: frequency)
             Text(.trainEstimated)

@@ -27,6 +27,7 @@ with each failure and a `rerun:` line.
 | `build` | Release, unsigned; fails if the Release app allows a sealed launch | 15 min |
 | `a11y [--check]` | writes or checks `A11yID.md` | — |
 | `format` | `swift-format lint --strict` on the Swift folders | — |
+| `formal` | TLA+ models in `Verification/`, model-checked with TLC; needs Java (`brew install openjdk`). Skill: `verify-line-pages` | a few s |
 | `check` | format, a11y check, unit, build: run before each commit | — |
 | `all` | check, then journey | — |
 
@@ -52,6 +53,10 @@ stop it. To check a journey for flakiness, use `/journey-repeat`.
   a fix or edit a shared file, check the main checkout's `git status` and `git log --oneline -3`.
 - Moving between screens or train lines uses the native iOS slide: the whole page moves with the
   finger, and the line name in the header slides with it. No flick-based swaps.
+
+- Moving between screens or train lines uses the native iOS push slide: the whole screen moves
+  with the finger, and the line name in the header slides with it. Do not swap content with a
+  flick. With Reduce Motion or VoiceOver on, a chosen line shows at once, without the slide.
 
 ## Gotcha
 
