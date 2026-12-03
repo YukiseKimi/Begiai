@@ -4,12 +4,14 @@ import XCTest
 /// Each test ends with no Live Activity running.
 final class LiveActivityJourney: JourneyCase {
     /// Follow starts the Live Activity of that train, a tap on it opens the train's page with
-    /// the map following the train, and Follow off ends it.
+    /// the map following the train, and Follow off ends it. On the open iPhone Duo it checks all
+    /// but the Dynamic Island, then skips to say so.
     @MainActor
-    func testFollowPutsTheTrainOnTheLockScreenUntilFollowOff() {
+    func testFollowPutsTheTrainOnTheLockScreenUntilFollowOff() throws {
         let journey = JourneyApp()
         journey.launch(.map)
         let map = MapScreen(journey: journey)
+        let duo = map.hasColumn()
         let destination = map.openFirstTrain()
         let train = TrainScreen(journey: journey)
         let route = train.route()
@@ -19,7 +21,7 @@ final class LiveActivityJourney: JourneyCase {
         map.expectNoPage()
 
         let lockScreen = LockScreen(journey: journey)
-        lockScreen.expectIsland(destination: route.components(separatedBy: " → ").last ?? route)
+        if !duo { lockScreen.expectIsland(destination: route.components(separatedBy: " → ").last ?? route) }
         lockScreen.open()
         lockScreen.expectActivity(route: route, place: place)
         lockScreen.openActivity()
@@ -31,6 +33,12 @@ final class LiveActivityJourney: JourneyCase {
         lockScreen.open()
         lockScreen.expectNoActivity()
         lockScreen.close()
+        // On a device the open Duo's island stands on the side, in the status bar's column. The
+        // Duo simulator (iOS 27.3) draws none: its status bar has no island, as Apple's known issue
+        // 187708767 leaves most app extensions unable to run in the Duo runtime.
+        try XCTSkipIf(
+            duo,
+            "Duo: the simulator draws no Dynamic Island, so the island was not checked; the Lock Screen was. Check the island on a device")
     }
 
     /// A drag on the map lets the train go but keeps it on the Lock Screen. Show train brings
