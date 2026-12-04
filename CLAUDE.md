@@ -51,9 +51,6 @@ stop it. To check a journey for flakiness, use `/journey-repeat`.
 - Sessions work in several worktrees at once. The main checkout is the repo root, not
   `.claude/worktrees/*`, and a worktree does not have its uncommitted fixes. Before you rely on
   a fix or edit a shared file, check the main checkout's `git status` and `git log --oneline -3`.
-- Moving between screens or train lines uses the native iOS slide: the whole page moves with the
-  finger, and the line name in the header slides with it. No flick-based swaps.
-
 - Moving between screens or train lines uses the native iOS push slide: the whole screen moves
   with the finger, and the line name in the header slides with it. Do not swap content with a
   flick. With Reduce Motion or VoiceOver on, a chosen line shows at once, without the slide.
@@ -66,3 +63,12 @@ so journeys stop finding them. Put identifiers on leaf views only.
 Xcode builds whatever branch the main checkout is on, and the phone keeps its old install.
 Before asking for a test on the iPhone, check the main checkout is on the branch with the
 change, say which commit to test, and ask the user to reinstall.
+
+## Release
+
+- After a PR is merged, pull `main` into the main checkout (the repo root, not a worktree) with
+  `git pull --ff-only`, since that is the checkout Xcode builds. Leave its uncommitted files alone.
+- For a TestFlight build, raise the build number with
+  `xcrun xcodeproj setting set -P Begiai.xcodeproj CURRENT_PROJECT_VERSION <n>`. It is set once,
+  at the project level, so the app and the widget extension stay in step. The user archives and
+  uploads from Xcode; wait for their go-ahead before any step that uploads.
