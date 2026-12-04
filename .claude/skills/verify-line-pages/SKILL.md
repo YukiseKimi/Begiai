@@ -31,8 +31,8 @@ It takes a few seconds and needs Java (`brew install openjdk`). It downloads the
 - `RED formal` with `✗ LinePages/<variant>`: a broken variant passed, so the model no longer guards that code. Fix the model.
 - `RED formal` with "code they describe changed": the models pass, but `LineDiagramTab.swift` changed since the model was last checked against it. See "Keep it in step" below.
 
-Read every result, failing or passing, with the pstack `/statechart` skill on `Verification/LinePages/LinePages.tla`.
-A failure becomes its shortest path in plain words; a pass becomes a chart of how the pages move between states.
+Read every result, failing or passing. A failure is the shortest bad order of steps: tell it in plain words.
+A pass says the rules hold for every order within the model's bounds.
 
 ## What the model is, and where each part is in the code
 
@@ -65,7 +65,7 @@ timetables. A pass covers the model within those bounds, not the app. The journe
 
 ## When it fails on the real code
 
-1. Turn the steps into the code's words with `/statechart`, and find each step in the table above.
+1. Turn the steps into the code's words, and find each step in the table above.
 2. Decide whether the app can really take those steps in that order. If it can, it is a bug in the app:
    report it with the steps, and do not weaken a rule or the model to make it pass. Change product code
    only when the user asks.
