@@ -397,7 +397,7 @@ private struct RowFollow: Equatable {
 }
 
 private enum ChipRow {
-    static let space = "lineChips"
+    nonisolated static let space = "lineChips"
 }
 
 private struct LineChip: View {
