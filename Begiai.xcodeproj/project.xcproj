@@ -169,7 +169,7 @@
   "build-settings": {
     "CLANG_ENABLE_MODULES": "YES",
     "CODE_SIGN_STYLE": "Automatic",
-    "CURRENT_PROJECT_VERSION": "2",
+    "CURRENT_PROJECT_VERSION": "3",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
     "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
