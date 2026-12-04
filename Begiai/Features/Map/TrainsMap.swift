@@ -26,6 +26,9 @@ struct TrainsMap: View {
     @State private var metresPerPoint = 1_000.0
     @State private var mapSize = CGSize(width: 400, height: 800)
     @State private var stripes: [TrackStripe] = []
+    /// The safe area past the map's trailing side, such as the status bar down the right of the
+    /// open iPhone Duo. The buttons keep clear of it already, so it is not in their column inset.
+    @State private var safeTrailing: CGFloat = 0
     @Namespace private var mapScope
     @Environment(\.linePalette) private var palette
     @Environment(\.markerStyle) private var markerStyle
@@ -133,8 +136,14 @@ struct TrainsMap: View {
                 MapCompass(scope: mapScope)
             }
             .padding()
-            // Beside the column, never under it.
-            .padding(.trailing, insets.trailing)
+            // Beside the column, never under it. The inset counts from the screen's edge, and the
+            // buttons stand inside the safe area, so the safe area is taken off it.
+            .padding(.trailing, max(0, insets.trailing - safeTrailing))
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.safeAreaInsets.trailing
+        } action: {
+            safeTrailing = $0
         }
         .mapScope(mapScope)
     }
