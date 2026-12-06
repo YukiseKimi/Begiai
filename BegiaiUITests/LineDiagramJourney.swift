@@ -82,6 +82,19 @@ final class LineDiagramJourney: JourneyCase {
         board.expectMinutesWithinTheHour(now: (17, 55), busy: true)
     }
 
+    /// With the clock running, as on a phone, the diagram keeps answering: a train still opens.
+    /// The pinned clock of the other journeys hid a loop that froze the app here.
+    @MainActor
+    func testWithTheClockRunningATrainOpens() {
+        let journey = JourneyApp()
+        journey.launch(.map, speed: 1)
+
+        let diagram = LineDiagramScreen(journey: journey)
+        diagram.open()
+        let destination = diagram.openATrain()
+        TrainScreen(journey: journey).expectTrain(to: destination)
+    }
+
     @MainActor
     func testATapOutsideTheSheetClosesIt() throws {
         let journey = JourneyApp()

@@ -106,7 +106,9 @@ private struct LineDiagramPage: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
+        // A fixed start: from `.now`, each drawing would start a new schedule, and its tick
+        // would change on every drawing.
+        TimelineView(.periodic(from: Self.tickStart, by: 1)) { context in
             let now = time.now
             // Until the lines of a new timetable are worked out, the old ones are not shown.
             let current = workedOut == store.revision
@@ -183,16 +185,21 @@ private struct LineDiagramPage: View {
                     ContentUnavailableView(.diagramNoLines, systemImage: "tram")
                 }
             }
-            // A line's star changes on the map's tab; the lines take it at their next second,
-            // which comes as soon as this tab shows again.
-            .onChange(of: DiagramMoment(revision: store.revision, now: now), initial: true) {
-                update(at: now)
+            // The lines and trains are worked out on the timeline's tick, not on `now`: the clock
+            // reads a new time on each drawing, so `now` would work them out again on every
+            // drawing their own change causes, and the diagram would never stop drawing.
+            // A line's star changes on the map's tab; the lines take it at their next tick.
+            .onChange(of: DiagramMoment(revision: store.revision, tick: context.date), initial: true) {
+                update(at: time.now)
             }
             .onChange(of: chosenName) {
-                update(at: now)
+                update(at: time.now)
             }
         }
     }
+
+    /// Where the timeline's ticks are counted from: a whole second, so each tick is one.
+    private static let tickStart = Date(timeIntervalSinceReferenceDate: 0)
 
     /// Works out the lines and the trains of the chosen line and the lines beside it, and keeps
     /// each that is the same as before, so the chips and the spines get the same arrays and
@@ -263,7 +270,8 @@ private struct Neighbours {
 /// timetable.
 private struct DiagramMoment: Equatable {
     let revision: Int
-    let now: Date
+    /// The timeline's tick: it stays the same between ticks, however often the diagram draws.
+    let tick: Date
 }
 
 /// The chosen line's name, how often its trains leave, and the notes on what the diagram shows.
