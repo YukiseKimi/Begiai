@@ -206,6 +206,24 @@ struct MapScreen {
         return column.exists
     }
 
+    /// Taps the label of the train to `destination` nearest the middle of the map, not its
+    /// marker. Labels show at city zoom, as after Follow. VoiceOver reads no label, so the tap
+    /// goes where the label hangs: 0.65 of the marker's width right of its centre, and 4 points more.
+    func tapLabel(ofTrainTo destination: String, file: StaticString = #filePath, line: UInt = #line) {
+        let sight = followSight(file: file, line: line)
+        let middle = CGPoint(x: sight.midX, y: sight.midY)
+        let trains = journey.app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", A11yID.Map.train))
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Train to \(destination),"))
+        let nearest = trains.allElementsBoundByIndex.min {
+            hypot($0.frame.midX - middle.x, $0.frame.midY - middle.y) < hypot($1.frame.midX - middle.x, $1.frame.midY - middle.y)
+        }
+        guard let frame = nearest?.frame else {
+            return XCTFail("Map: no train to \(destination) shows", file: file, line: line)
+        }
+        let point = CGPoint(x: frame.midX + frame.width * 0.65 + 4 + 12, y: frame.midY)
+        journey.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+    }
+
     /// Once the map follows a train to `destination`, such a train stands near the middle of
     /// the map in sight: beside the column, or above the panel and under the status bar.
     func expectTrainFollowed(to destination: String, file: StaticString = #filePath, line: UInt = #line) {

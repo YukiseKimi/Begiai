@@ -69,8 +69,12 @@ struct TrainsMap: View {
                             "", coordinate: marker.coordinate.location,
                             anchor: TrainLabel.anchor(width: width ?? 0, scale: labelScale)
                         ) {
-                            MapTrainLabel(destination: destination, shown: width != nil) { width in
-                                labelWidths[destination] = width
+                            MapTrainLabel(
+                                destination: destination, train: marker.look.id, open: open, shown: width != nil
+                            ) { width in
+                                // A label is measured each time MapKit makes its view again; only a
+                                // new width may draw the map again, or the map could draw without end.
+                                if labelWidths[destination] != width { labelWidths[destination] = width }
                             }
                         }
                         .annotationTitles(.hidden)
@@ -313,6 +317,9 @@ private struct MapTrain: View {
 /// its annotation is anchored, and shows once that is known, so it never shows out of place.
 private struct MapTrainLabel: View {
     let destination: String
+    let train: TrainState.ID
+    /// A tap on the label opens its train, as a tap on the marker does.
+    let open: MapOpener
     let shown: Bool
     let onWidth: (CGFloat) -> Void
 
@@ -324,6 +331,7 @@ private struct MapTrainLabel: View {
                 onWidth($0)
             }
             .opacity(shown ? 1 : 0)
+            .onTapGesture { open(.train(train)) }
             // The train's marker already says where it goes.
             .accessibilityHidden(true)
     }
