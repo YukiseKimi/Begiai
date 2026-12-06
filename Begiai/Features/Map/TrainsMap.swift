@@ -29,6 +29,9 @@ struct TrainsMap: View {
     /// The safe area past the map's trailing side, such as the status bar down the right of the
     /// open iPhone Duo. The buttons keep clear of it already, so it is not in their column inset.
     @State private var safeTrailing: CGFloat = 0
+    /// The width of each train's label, by its destination: the label's annotation is anchored
+    /// from it, so the label hangs beside its marker.
+    @State private var labelWidths: [String: CGFloat] = [:]
     @Namespace private var mapScope
     @Environment(\.linePalette) private var palette
     @Environment(\.markerStyle) private var markerStyle
@@ -60,6 +63,18 @@ struct TrainsMap: View {
                     .annotationTitles(.hidden)
                 }
                 ForEach(markers) { marker in
+                    if cityZoom, let destination = marker.look.destination {
+                        let width = labelWidths[destination]
+                        Annotation(
+                            "", coordinate: marker.coordinate.location,
+                            anchor: TrainLabel.anchor(width: width ?? 0, scale: labelScale)
+                        ) {
+                            MapTrainLabel(destination: destination, shown: width != nil) { width in
+                                labelWidths[destination] = width
+                            }
+                        }
+                        .annotationTitles(.hidden)
+                    }
                     Annotation("", coordinate: marker.coordinate.location, anchor: .center) {
                         MapTrain(look: marker.look, compact: !cityZoom, open: open)
                     }
@@ -206,6 +221,11 @@ struct TrainsMap: View {
         store.engine?.standingStation(of: train)
     }
 
+    /// The scale of the markers at city zoom, where the labels show.
+    private var labelScale: CGFloat {
+        TrainCapsule.scale(markerStyle, compact: false)
+    }
+
     /// A train's marker, worked out from the train: its colour, its heading on the screen, where
     /// it goes and where it stands.
     private func marker(of train: TrainState) -> TrainMarker {
@@ -271,7 +291,7 @@ private struct MapTrain: View {
     var body: some View {
         TrainCapsule(
             color: look.color, heading: look.heading, destination: look.destination, atStation: look.standingAt != nil,
-            showsLabel: !compact, chosen: look.chosen, compact: compact
+            chosen: look.chosen, compact: compact
         )
         .onTapGesture(coordinateSpace: .local) { point in
             // The same scale as the marker is drawn at, smaller at country zoom.
@@ -286,6 +306,26 @@ private struct MapTrain: View {
         }
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open(.train(look.id)) }
+    }
+}
+
+/// A train's label on the map, in an annotation of its own. It reports its width, from which
+/// its annotation is anchored, and shows once that is known, so it never shows out of place.
+private struct MapTrainLabel: View {
+    let destination: String
+    let shown: Bool
+    let onWidth: (CGFloat) -> Void
+
+    var body: some View {
+        TrainLabel(destination: destination)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                onWidth($0)
+            }
+            .opacity(shown ? 1 : 0)
+            // The train's marker already says where it goes.
+            .accessibilityHidden(true)
     }
 }
 

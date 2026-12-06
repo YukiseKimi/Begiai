@@ -6,7 +6,6 @@ struct TrainCapsule: View {
     let heading: Double
     let destination: String?
     let atStation: Bool
-    let showsLabel: Bool
     var chosen = false
     /// At country zoom: a smaller marker with no glow.
     var compact = false
@@ -29,26 +28,36 @@ struct TrainCapsule: View {
     var body: some View {
         let scale = Self.scale(style, compact: compact)
         let size = Self.size * scale
-        // The marker alone is the annotation's centre, so it sits on its track; the label
-        // hangs to its right and moves nothing.
         TrainSymbol(color: color, heading: heading, atStation: atStation, chosen: chosen, compact: compact, size: size, scale: scale)
-            .overlay(alignment: .leading) {
-                if showsLabel, let destination {
-                    Text(.mapTrainTo(station: destination))
-                        .font(.caption2.weight(.medium))
-                        .padding(.horizontal, 4)
-                        .background(.regularMaterial, in: .rect(cornerRadius: 4))
-                        // The overlay offers the label only the marker's width; the label is one
-                        // line that hangs beside the marker, so it keeps its own width. The marker
-                        // is taller than the line, so the height it offers holds it.
-                        .fixedSize(horizontal: true, vertical: false)
-                        .offset(x: size * 1.15 + 4)
-                }
-            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(.mapTrainLabel(station: destination ?? "")))
             .accessibilityValue(atStation ? Text(.mapTrainStanding) : Text(verbatim: ""))
             .accessibilityIdentifier(A11yID.Map.train)
+    }
+}
+
+/// “→ Kaunas” beside a train on the map. It is an annotation of its own, as large as the label,
+/// so a tap on it reaches the train: MapKit gives an annotation only the touches in its frame.
+struct TrainLabel: View {
+    let destination: String
+
+    /// How far right of the marker's centre the label starts, at the marker's scale.
+    static func gap(scale: CGFloat) -> CGFloat {
+        TrainCapsule.size * scale * 0.65 + 4
+    }
+
+    /// The annotation's anchor: left of the label, outside it, on the marker's centre, so the
+    /// label hangs beside the marker. With no width yet, the label is not shown.
+    static func anchor(width: CGFloat, scale: CGFloat) -> UnitPoint {
+        UnitPoint(x: -gap(scale: scale) / max(width, 1), y: 0.5)
+    }
+
+    var body: some View {
+        Text(.mapTrainTo(station: destination))
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 4)
+            .background(.regularMaterial, in: .rect(cornerRadius: 4))
+            .fixedSize()
     }
 }
 
@@ -129,10 +138,11 @@ nonisolated struct TrainBullet: SwiftUI.Shape {
 
 #Preview {
     VStack(spacing: 20) {
-        TrainCapsule(color: LinePalette().color(forLine: 0), heading: 290, destination: "Kaunas", atStation: false, showsLabel: true)
-        TrainCapsule(color: LinePalette().color(forLine: 1), heading: 90, destination: "Vilnius", atStation: true, showsLabel: false)
+        TrainCapsule(color: LinePalette().color(forLine: 0), heading: 290, destination: "Kaunas", atStation: false)
+        TrainLabel(destination: "Kaunas")
+        TrainCapsule(color: LinePalette().color(forLine: 1), heading: 90, destination: "Vilnius", atStation: true)
         TrainCapsule(
-            color: LinePalette().color(forLine: 1), heading: 90, destination: "Vilnius", atStation: true, showsLabel: false, compact: true)
+            color: LinePalette().color(forLine: 1), heading: 90, destination: "Vilnius", atStation: true, compact: true)
     }
     .padding()
 }
