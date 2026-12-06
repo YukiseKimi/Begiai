@@ -111,15 +111,15 @@ final class StoreShotsJourney: JourneyCase {
         save("06-about", journey)
     }
 
-    /// The README's GIF, not a slide: the map around Vilnius from 07:20 with the clock 60 times
-    /// faster. `script/readme-gif.sh` sets dark mode, waits for the `ready` file and records
-    /// the screen while the drive holds the app open.
+    /// The README's GIF, not a slide: Vilnius close up from 07:20, near enough for each train's
+    /// label to show, with the clock 30 times faster. `script/readme-gif.sh` sets dark mode,
+    /// waits for the `ready` file and records the screen while the drive holds the app open.
     @MainActor
     func test07MapTimelapse() {
         let journey = JourneyApp()
-        journey.launch(.map, at: "2026-11-17T05:20:00Z", speed: 60)
+        journey.launch(.map, at: "2026-11-17T05:20:00Z", speed: 30)
         MapScreen(journey: journey).expectPanel("Half")
-        zoomToVilnius(journey)
+        zoomToVilnius(journey, taps: 5)
         // Let the map tiles of the new zoom load before the recording starts.
         _ = XCTWaiter.wait(for: [XCTestExpectation(description: "tiles")], timeout: 4)
         XCTAssertNoThrow(try Data().write(to: folder.appending(path: "ready")))

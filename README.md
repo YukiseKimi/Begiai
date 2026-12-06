@@ -7,7 +7,7 @@ An iPhone app that shows LTG Link trains running across Lithuania. Each train's 
 Bėgiai is in beta on TestFlight. It is not on the App Store yet.
 
 <p align="center">
-  <img src="docs/map.gif" width="360" alt="The map around Vilnius in dark mode, with LTG Link trains moving along their lines, sped up 60 times">
+  <img src="docs/map.gif" width="360" alt="Vilnius close up in dark mode, with LTG Link trains moving along their lines, each with a label of where it goes, sped up 30 times">
 </p>
 
 <p align="center">
