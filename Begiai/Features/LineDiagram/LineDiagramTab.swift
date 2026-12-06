@@ -22,11 +22,11 @@ struct LineDiagramTab: View {
                         LineDiagramPage(store: store, selection: $selection, tapCloses: selection != nil)
                             .safeAreaPadding(.trailing, insets.trailing)
                     } panel: {
-                        if let selection {
-                            DiagramSheet(engine: engine, page: selection)
+                        if case .station(let station) = selection {
+                            DiagramSheet(engine: engine, station: station)
                                 // Close clears the page open in the column.
                                 .environment(\.pageClose, .selection($selection))
-                                // A new train or station starts its page afresh, as a new sheet does.
+                                // A new station starts its board afresh, as a new sheet does.
                                 .id(selection)
                         }
                     }
@@ -37,8 +37,10 @@ struct LineDiagramTab: View {
             // The sheet holds the page only on a narrow screen: a fold or an unfold moves the page
             // between the sheet and the column, and the dismissed sheet does not close it.
             .sheet(item: $selection[shownIf: !inColumn]) { chosen in
-                DiagramSheetContent(engine: engine, page: chosen)
-                    .presentationDetents([.medium, .large])
+                if case .station(let station) = chosen {
+                    DiagramSheetContent(engine: engine, station: station)
+                        .presentationDetents([.medium, .large])
+                }
             }
         } else {
             TimetableUnavailable(state: store.state)
@@ -62,11 +64,11 @@ private enum ChosenLine {
 /// page, and the content leaves the state that presents it alone.
 private struct DiagramSheetContent: View {
     let engine: MotionEngine
-    let page: PageSelection
+    let station: Int
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        DiagramSheet(engine: engine, page: page)
+        DiagramSheet(engine: engine, station: station)
             .environment(\.pageClose, .dismiss(dismiss))
     }
 }

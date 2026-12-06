@@ -1,4 +1,4 @@
 # The code the LinePages model describes, and the git blob of each file when the
 # model was last confirmed against it. script/test/formal.sh flags a file whose
 # blob differs: re-read the model against the code, then move the blob forward.
-Begiai/Features/LineDiagram/LineDiagramTab.swift b4eb60179026467ff397434b813ff8a87b79e4be
+Begiai/Features/LineDiagram/LineDiagramTab.swift b9ca7cce80c0caf898f577e415ee2f1262124646
