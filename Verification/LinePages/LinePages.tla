@@ -145,6 +145,9 @@ OnChosen ==
 (***************************************************************************)
 
 \* The TimelineView's second, or a star changed on the map's tab.
+\* A tick comes once a second, never from a drawing: the code keys update(at:) on the
+\* timeline's tick (context.date, from a fixed start), not on the clock's now, which
+\* changed on each drawing and froze the app on 2026-12-06. The model leaves drawing out.
 Tick ==
     /\ ~Busy
     /\ needUpdate' = TRUE
