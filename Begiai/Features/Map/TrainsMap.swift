@@ -246,6 +246,12 @@ struct TrainsMap: View {
         -> [TrainState.ID: LabelPlacer.Side]
     {
         let scale = labelScale
+        // On some frames, while the camera follows a train, the map can't convert a coordinate
+        // to a point at all. Placing no labels then would take each label off for one frame and
+        // bring it back on the next, and MapKit, fading the old one out, would show two.
+        guard let first = markers.first, proxy.convert(first.coordinate.location, to: .local) != nil else {
+            return labelMemory.sides
+        }
         let sight = CGRect(origin: .zero, size: mapSize).insetBy(dx: -100, dy: -100)
         let point = { (coordinate: Coordinate) in proxy.convert(coordinate.location, to: .local).flatMap { sight.contains($0) ? $0 : nil } }
         let square = { (centre: CGPoint, side: CGFloat) in CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
