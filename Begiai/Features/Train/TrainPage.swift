@@ -19,6 +19,15 @@ extension EnvironmentValues {
     /// How the open page closes, which its Back or Close button reads: the binding that
     /// opened it, or the dismiss action of the sheet that shows it.
     @Entry var pageClose: PageClose?
+    /// Opens a train on the Map tab, which the Line Diagram's trains call; RootView sets it.
+    @Entry var openTrainOnMap = OpenTrainOnMap { _ in }
+}
+
+/// Opens a train on the Map tab: its page, and the map following it at the zoom it has.
+struct OpenTrainOnMap {
+    let action: (TrainState.ID) -> Void
+
+    func callAsFunction(_ train: TrainState.ID) { action(train) }
 }
 
 /// What the fixed top of a train's page shows: its heading, and where the train is now.

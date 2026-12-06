@@ -16,6 +16,21 @@ final class TrainJourney: JourneyCase {
     }
 
     @MainActor
+    func testATapOnATrainsLabelOpensTheTrain() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+        let map = MapScreen(journey: journey)
+        let train = TrainScreen(journey: journey)
+
+        let destination = map.openFirstTrain()
+        // Follow zooms the map in to the train, where the labels show.
+        train.follow()
+        train.back()
+        map.tapLabel(ofTrainTo: destination)
+        train.expectTrain(to: destination)
+    }
+
+    @MainActor
     func testWhereTheTrainIsOpensThatStationsBoard() {
         let journey = JourneyApp()
         journey.launch(.map)

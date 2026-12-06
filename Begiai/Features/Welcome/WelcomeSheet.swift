@@ -100,8 +100,8 @@ private struct WelcomeCard: View {
                 .accessibilityFocused(focusedCard, equals: index)
             if card.showsMarkers {
                 HStack(spacing: 24) {
-                    TrainCapsule(color: LinePalette().color(forLine: 0), heading: 90, destination: nil, atStation: false, showsLabel: false)
-                    TrainCapsule(color: LinePalette().color(forLine: 3), heading: 270, destination: nil, atStation: true, showsLabel: false)
+                    TrainCapsule(color: LinePalette().color(forLine: 0), heading: 90, destination: nil, atStation: false)
+                    TrainCapsule(color: LinePalette().color(forLine: 3), heading: 270, destination: nil, atStation: true)
                 }
                 .padding(.vertical, 8)
                 .accessibilityHidden(true)

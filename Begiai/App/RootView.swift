@@ -16,15 +16,24 @@ struct RootView: View {
     @State private var mapSelection: PageSelection?
     /// The train the map keeps in its middle, while Follow is on and the map was not moved.
     @State private var mapFollowing: TrainState.ID?
+    /// The train the map follows at the zoom it has, not in close: one opened from the Line Diagram.
+    @State private var mapKeepsZoomFor: TrainState.ID?
     @State private var diagramSelection: PageSelection?
 
     var body: some View {
         TabView(selection: $tab) {
             Tab(.tabMap, systemImage: "map", value: .map) {
-                MapTab(store: store, selection: $mapSelection, following: $mapFollowing)
+                MapTab(store: store, selection: $mapSelection, following: $mapFollowing, keepsZoomFor: mapKeepsZoomFor)
             }
             Tab(.tabLineDiagram, systemImage: "point.topleft.down.to.point.bottomright.curvepath", value: .lineDiagram) {
                 LineDiagramTab(store: store, selection: $diagramSelection)
+                    .environment(
+                        \.openTrainOnMap,
+                        OpenTrainOnMap { train in
+                            // The train opens on the map; a station open on the diagram closes.
+                            diagramSelection = nil
+                            openOnMap(train, keepingZoom: true)
+                        })
             }
         }
         .overlay(alignment: .top) {
@@ -47,6 +56,11 @@ struct RootView: View {
             guard scenePhase == .active, idle else { return }
             await store.adoptPending { idle }
         }
+        // The map keeps its zoom only while it follows the train opened from the diagram: once it
+        // lets that train go, Follow and Show train zoom in again.
+        .onChange(of: mapFollowing) { _, following in
+            if following != mapKeepsZoomFor { mapKeepsZoomFor = nil }
+        }
         .onOpenURL { url in
             link = TrainLink(url: url)
         }
@@ -64,12 +78,20 @@ struct RootView: View {
         tab = .map
         if let train = engine.train(for: link, at: time.now) {
             linkedTrainGone = false
-            mapSelection = .train(train.id)
-            mapFollowing = train.id
+            openOnMap(train.id, keepingZoom: false)
         } else {
             mapSelection = nil
             linkedTrainGone = true
         }
+    }
+
+    /// Opens a train's page on the Map tab, with the map following it: from the Line Diagram at
+    /// the zoom the map has, from the Live Activity in close.
+    private func openOnMap(_ train: TrainState.ID, keepingZoom: Bool) {
+        tab = .map
+        mapSelection = .train(train)
+        mapFollowing = train
+        mapKeepsZoomFor = keepingZoom ? train : nil
     }
 
     /// True when no train or station is open on either tab.

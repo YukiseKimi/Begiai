@@ -46,7 +46,7 @@ struct LineSpine: View {
             ForEach(tags) { tag in
                 SpineTrainButton(
                     train: tag.id, down: tag.down, destination: tag.destination, label: tag.label, color: color,
-                    selection: $selection, rotor: rotor
+                    rotor: rotor
                 )
                 .accessibilitySortPriority(-Double(tag.y) - 0.5)
                 .layoutValue(key: SpinePlace.self, value: tag.down ? .down(y: tag.y) : .up(y: tag.y))
@@ -160,13 +160,13 @@ private struct SpineTrainButton: View {
     let destination: String
     let label: Text
     let color: Color
-    @Binding var selection: PageSelection?
     /// The namespace of the spine's VoiceOver rotors, where the button gives its entry.
     let rotor: Namespace.ID
+    @Environment(\.openTrainOnMap) private var openOnMap
 
     var body: some View {
         Button {
-            selection = .train(train)
+            openOnMap(train)
         } label: {
             TrainTag(color: color, down: down, destination: destination)
         }
