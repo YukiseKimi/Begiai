@@ -49,22 +49,12 @@ final class DuoJourney: JourneyCase {
     }
 
     @MainActor
-    func testTheLineDiagramOpensATrainAndAStationInAColumn() throws {
+    func testTheLineDiagramOpensAStationInAColumn() throws {
         let (journey, _) = try launchWide()
         let diagram = LineDiagramScreen(journey: journey)
         diagram.open()
         let column = ColumnScreen(journey: journey, identifier: A11yID.LineDiagram.column)
-        XCTAssertFalse(column.element.exists, "Line Diagram: a column shows with no train or station open")
-
-        let destination = diagram.openATrain()
-        let train = TrainScreen(journey: journey)
-        train.expectTrain(to: destination)
-        column.expectOnTheRight()
-        column.expectHolds(A11yID.Train.title, "the train's title")
-        diagram.expectNoFollowButton()
-        diagram.expectTheSheetCloses()
-        train.back()
-        column.expectGone()
+        XCTAssertFalse(column.element.exists, "Line Diagram: a column shows with no station open")
 
         let station = diagram.openAStation()
         BoardScreen(journey: journey).expectBoard(of: station)
@@ -77,8 +67,8 @@ final class DuoJourney: JourneyCase {
         let (journey, _) = try launchWide()
         let diagram = LineDiagramScreen(journey: journey)
         diagram.open()
-        let destination = diagram.openATrain()
-        TrainScreen(journey: journey).expectTrain(to: destination)
+        let station = diagram.openAStation()
+        BoardScreen(journey: journey).expectBoard(of: station)
         let column = ColumnScreen(journey: journey, identifier: A11yID.LineDiagram.column)
         column.expectOnTheRight()
         diagram.tapTheDiagramBeside(column.element.frame.minX)

@@ -63,18 +63,16 @@ final class LineDiagramJourney: JourneyCase {
     }
 
     @MainActor
-    func testATapOpensTheTrainPageAndTheStationBoard() {
+    func testATrainOpensOnTheMapAndAStationOnTheDiagram() {
         let journey = JourneyApp()
         journey.launch(.map)
 
         let diagram = LineDiagramScreen(journey: journey)
         diagram.open()
         let destination = diagram.openATrain()
-        let train = TrainScreen(journey: journey)
-        train.expectTrain(to: destination)
-        diagram.expectNoFollowButton()
-        diagram.expectTheSheetCloses()
-        train.back()
+        TrainScreen(journey: journey).expectTrain(to: destination)
+        MapScreen(journey: journey).expectTrainFollowed(to: destination)
+        diagram.open()
         let station = diagram.openAStation()
         let board = BoardScreen(journey: journey)
         board.expectBoard(of: station)
@@ -101,12 +99,12 @@ final class LineDiagramJourney: JourneyCase {
         journey.launch(.map)
         try XCTSkipIf(
             MapScreen(journey: journey).hasColumn(),
-            "Duo: a train opens in a column, not a sheet; DuoJourney checks that a tap on the diagram closes the column")
+            "Duo: a station opens in a column, not a sheet; DuoJourney checks that a tap on the diagram closes the column")
 
         let diagram = LineDiagramScreen(journey: journey)
         diagram.open()
-        let destination = diagram.openATrain()
-        TrainScreen(journey: journey).expectTrain(to: destination)
+        let station = diagram.openAStation()
+        BoardScreen(journey: journey).expectBoard(of: station)
         diagram.tapAboveTheSheet()
         diagram.expectTheSheetClosed()
     }

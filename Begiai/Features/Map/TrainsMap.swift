@@ -13,6 +13,8 @@ struct TrainsMap: View {
     /// The train the map keeps in its middle, nil while the map is free. Only the chosen train
     /// can be followed: choosing another, or none, lets it go.
     @Binding var following: TrainState.ID?
+    /// The train the map follows at the zoom it has, not in close.
+    var keepsZoomFor: TrainState.ID?
     @Binding var panelHeight: PanelHeight
     @Binding var locationNote: LocationNote?
     /// What the map keeps clear for the panel, from the screen's edges: the bottom for the
@@ -121,7 +123,8 @@ struct TrainsMap: View {
             guard let coordinate else { return }
             position = .camera(
                 MapCamera(
-                    centerCoordinate: coordinate.location, distance: min(cameraDistance, 25_000),
+                    centerCoordinate: coordinate.location,
+                    distance: following == keepsZoomFor ? cameraDistance : min(cameraDistance, 25_000),
                     heading: cameraHeading))
         }
         .onChange(of: selection, initial: true) { _, selection in

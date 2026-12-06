@@ -130,22 +130,16 @@ struct LineDiagramScreen {
         XCTAssertTrue(link.label.contains("LTG Link notices"), "Line Diagram: the link reads \(link.label)", file: file, line: line)
     }
 
-    /// The train page in the sheet has a notices link of its own, besides the diagram's link under the sheet.
+    /// The train page, which a diagram train opens on the map, has a notices link of its own.
     func expectNoticesLinkOnTheTrainPage(file: StaticString = #filePath, line: UInt = #line) {
         journey.wait(for: journey.element(A11yID.Train.title), "the train page", on: "Line Diagram", file: file, line: line)
         let links = journey.app.descendants(matching: .any).matching(identifier: A11yID.Notices.link)
         // The page opens on the train's stop; the link is above the first stop.
         let stops = journey.app.descendants(matching: .any).matching(identifier: A11yID.Train.stop)
-        for _ in 0..<6 where links.count < 2 {
+        for _ in 0..<6 where links.count < 1 {
             stops.firstMatch.swipeDown(velocity: .fast)
         }
-        XCTAssertGreaterThanOrEqual(links.count, 2, "Line Diagram: the train page has no notices link", file: file, line: line)
-    }
-
-    /// A sheet closes with Close, not with a Back button.
-    func expectTheSheetCloses(file: StaticString = #filePath, line: UInt = #line) {
-        let exit = journey.wait(for: journey.element(A11yID.Train.back), "the Close button", on: "Line Diagram", file: file, line: line)
-        XCTAssertEqual(exit.label, "Close", "Line Diagram: the sheet's button reads \(exit.label)", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(links.count, 1, "Line Diagram: the train page has no notices link", file: file, line: line)
     }
 
     /// Taps the diagram above the sheet, as a rider taps outside it.
@@ -183,8 +177,4 @@ struct LineDiagramScreen {
             file: file, line: line)
     }
 
-    func expectNoFollowButton(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertFalse(
-            journey.element(A11yID.Train.follow).exists, "Line Diagram: the train page has a Follow button", file: file, line: line)
-    }
 }

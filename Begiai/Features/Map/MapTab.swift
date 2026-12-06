@@ -10,6 +10,8 @@ struct MapTab: View {
     /// The train the map keeps in its middle; RootView holds it, so a tap on the Live Activity
     /// can open its train with the map on it.
     @Binding var following: TrainState.ID?
+    /// The train the map follows at the zoom it has; RootView sets it for a Line Diagram train.
+    var keepsZoomFor: TrainState.ID?
     @Environment(\.timeSource) private var time
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -42,7 +44,7 @@ struct MapTab: View {
                 MapColumn { insets in
                     TrainsMap(
                         store: store, trains: trains, position: $position, selection: $selection, following: $following,
-                        panelHeight: $panelHeight, locationNote: $locationNote, insets: insets)
+                        keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote, insets: insets)
                 } panel: {
                     if store.state == .ready, let engine = store.engine, let now = trains.now {
                         VStack(spacing: 0) {
@@ -60,7 +62,7 @@ struct MapTab: View {
                 ZStack(alignment: .bottom) {
                     TrainsMap(
                         store: store, trains: trains, position: $position, selection: $selection, following: $following,
-                        panelHeight: $panelHeight, locationNote: $locationNote,
+                        keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote,
                         insets: EdgeInsets(
                             top: 0, leading: 0, bottom: store.state == .ready ? panelHeight.points(in: panelTotal) : 0, trailing: 0))
                     if store.state == .ready, let engine = store.engine, let now = trains.now {
