@@ -64,6 +64,10 @@ Xcode builds whatever branch the main checkout is on, and the phone keeps its ol
 Before asking for a test on the iPhone, check the main checkout is on the branch with the
 change, say which commit to test, and ask the user to reinstall.
 
+In a `TimelineView`, start the schedule from a fixed date, not `.now`, and key an `onChange` on
+`context.date`, not on a clock read in `body`: otherwise each redraw sets off the next. The sealed
+launch's pinned clock hides this; a journey with `speed: 1` shows it.
+
 ## Release
 
 - After a PR is merged, pull `main` into the main checkout (the repo root, not a worktree) with
