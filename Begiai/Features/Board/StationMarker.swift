@@ -31,7 +31,10 @@ struct StationMarker: View {
         .accessibilityIdentifier(A11yID.Map.station)
     }
 
+    /// A station's tap area at city zoom, where train labels keep clear of it.
+    static let cityTapSize: CGFloat = 30
+
     private var tapSize: CGFloat {
-        if underTrain { chosen ? 14 : 10 } else if compact { 44 } else { 30 }
+        if underTrain { chosen ? 14 : 10 } else if compact { 44 } else { Self.cityTapSize }
     }
 }

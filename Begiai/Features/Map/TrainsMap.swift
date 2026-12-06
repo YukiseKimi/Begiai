@@ -29,9 +29,12 @@ struct TrainsMap: View {
     /// The safe area past the map's trailing side, such as the status bar down the right of the
     /// open iPhone Duo. The buttons keep clear of it already, so it is not in their column inset.
     @State private var safeTrailing: CGFloat = 0
-    /// The width of each train's label, by its destination: the label's annotation is anchored
-    /// from it, so the label hangs beside its marker.
-    @State private var labelWidths: [String: CGFloat] = [:]
+    /// The size of each train's label, by its destination: where a label goes, and its
+    /// annotation's anchor, are worked out from it.
+    @State private var labelSizes: [String: CGSize] = [:]
+    /// The side each label had on the last frame. A plain box, not observed: the body writes it
+    /// as it draws, and a write must not draw the map again.
+    @State private var labelMemory = LabelMemory()
     @Namespace private var mapScope
     @Environment(\.linePalette) private var palette
     @Environment(\.markerStyle) private var markerStyle
@@ -62,23 +65,9 @@ struct TrainsMap: View {
                     }
                     .annotationTitles(.hidden)
                 }
+                let sides = cityZoom ? labelSides(of: markers, chosen: chosen?.id, with: proxy) : [:]
                 ForEach(markers) { marker in
-                    if cityZoom, let destination = marker.look.destination {
-                        let width = labelWidths[destination]
-                        Annotation(
-                            "", coordinate: marker.coordinate.location,
-                            anchor: TrainLabel.anchor(width: width ?? 0, scale: labelScale)
-                        ) {
-                            MapTrainLabel(
-                                destination: destination, train: marker.look.id, open: open, shown: width != nil
-                            ) { width in
-                                // A label is measured each time MapKit makes its view again; only a
-                                // new width may draw the map again, or the map could draw without end.
-                                if labelWidths[destination] != width { labelWidths[destination] = width }
-                            }
-                        }
-                        .annotationTitles(.hidden)
-                    }
+                    if cityZoom { label(of: marker, side: sides[marker.id], open: open) }
                     Annotation("", coordinate: marker.coordinate.location, anchor: .center) {
                         MapTrain(look: marker.look, compact: !cityZoom, open: open)
                     }
@@ -225,6 +214,67 @@ struct TrainsMap: View {
         store.engine?.standingStation(of: train)
     }
 
+    /// A train's label, on `side` of its marker. A label not measured yet shows unseen on the
+    /// right, so it can be measured; a measured label with no side does not show.
+    @MapContentBuilder
+    private func label(of marker: TrainMarker, side: LabelPlacer.Side?, open: MapOpener) -> some MapContent {
+        if let destination = marker.look.destination {
+            let size = labelSizes[destination]
+            if let side = size == nil ? .right : side {
+                let anchor = LabelPlacer.anchor(of: size ?? .zero, on: side, gaps: TrainLabel.gaps(scale: labelScale))
+                Annotation("", coordinate: marker.coordinate.location, anchor: UnitPoint(x: anchor.x, y: anchor.y)) {
+                    MapTrainLabel(
+                        destination: destination, heading: marker.look.heading, train: marker.look.id, open: open,
+                        shown: size != nil
+                    ) { size in
+                        // A label is measured each time MapKit makes its view again; only a new
+                        // size may draw the map again, or the map could draw without end.
+                        if labelSizes[destination] != size { labelSizes[destination] = size }
+                    }
+                }
+                .annotationTitles(.hidden)
+            }
+        }
+    }
+
+    /// The side of each train's label that covers no train, station or other label, on the map as
+    /// it is now. The chosen train's label picks first. A train missing here shows no label.
+    private func labelSides(of markers: [TrainMarker], chosen: TrainState.ID?, with proxy: MapProxy)
+        -> [TrainState.ID: LabelPlacer.Side]
+    {
+        let scale = labelScale
+        let sight = CGRect(origin: .zero, size: mapSize).insetBy(dx: -100, dy: -100)
+        let point = { (coordinate: Coordinate) in proxy.convert(coordinate.location, to: .local).flatMap { sight.contains($0) ? $0 : nil } }
+        let square = { (centre: CGPoint, side: CGFloat) in CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+        }
+        // The chosen train is drawn 1.3 times as large.
+        let trainFrames = markers.compactMap { marker in
+            point(marker.coordinate).map { square($0, TrainCapsule.size * scale * (marker.id == chosen ? 1.3 : 1)) }
+        }
+        var obstacles = trainFrames + stations.compactMap { point($0.station.coordinate) }.map { square($0, StationMarker.cityTapSize) }
+        // The “Vievis ›” chip over a chosen train that stands at a station: its annotation hangs
+        // above the station, about 120 points wide.
+        if let chosen = markers.first(where: { $0.id == chosen }), let station = chosen.look.standingAt,
+            let coordinate = store.timetable?.stations[station].coordinate, let centre = point(coordinate)
+        {
+            let height = 44 + 22 * markerStyle.scale
+            obstacles.append(CGRect(x: centre.x - 60, y: centre.y - height, width: 120, height: height))
+        }
+        let labelled = markers.filter { $0.id == chosen } + markers.filter { $0.id != chosen }
+        var ids: [TrainState.ID] = []
+        var labels: [LabelPlacer.Label] = []
+        for marker in labelled {
+            guard let destination = marker.look.destination, let size = labelSizes[destination], let centre = point(marker.coordinate)
+            else { continue }
+            ids.append(marker.id)
+            labels.append(LabelPlacer.Label(centre: centre, size: size, preferred: labelMemory.sides[marker.id]))
+        }
+        let sides = LabelPlacer.place(labels, gaps: TrainLabel.gaps(scale: scale), obstacles: obstacles)
+        let placed = Dictionary(uniqueKeysWithValues: zip(ids, sides).compactMap { id, side in side.map { (id, $0) } })
+        labelMemory.sides = placed
+        return placed
+    }
+
     /// The scale of the markers at city zoom, where the labels show.
     private var labelScale: CGFloat {
         TrainCapsule.scale(markerStyle, compact: false)
@@ -313,22 +363,28 @@ private struct MapTrain: View {
     }
 }
 
-/// A train's label on the map, in an annotation of its own. It reports its width, from which
+/// The side each train's label had on the last frame, kept from frame to frame.
+private final class LabelMemory {
+    var sides: [TrainState.ID: LabelPlacer.Side] = [:]
+}
+
+/// A train's label on the map, in an annotation of its own. It reports its size, from which
 /// its annotation is anchored, and shows once that is known, so it never shows out of place.
 private struct MapTrainLabel: View {
     let destination: String
+    let heading: Double
     let train: TrainState.ID
     /// A tap on the label opens its train, as a tap on the marker does.
     let open: MapOpener
     let shown: Bool
-    let onWidth: (CGFloat) -> Void
+    let onSize: (CGSize) -> Void
 
     var body: some View {
-        TrainLabel(destination: destination)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.width
+        TrainLabel(destination: destination, heading: heading)
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
             } action: {
-                onWidth($0)
+                onSize($0)
             }
             .opacity(shown ? 1 : 0)
             .onTapGesture { open(.train(train)) }

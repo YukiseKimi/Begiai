@@ -36,28 +36,31 @@ struct TrainCapsule: View {
     }
 }
 
-/// “→ Kaunas” beside a train on the map. It is an annotation of its own, as large as the label,
-/// so a tap on it reaches the train: MapKit gives an annotation only the touches in its frame.
+/// “↗ Kaunas” beside a train on the map: the arrow points the way the train runs. It is an
+/// annotation of its own, as large as the label, so a tap on it reaches the train: MapKit gives
+/// an annotation only the touches in its frame.
 struct TrainLabel: View {
     let destination: String
+    /// The way the train runs on the screen, in degrees clockwise from up.
+    let heading: Double
 
-    /// How far right of the marker's centre the label starts, at the marker's scale.
-    static func gap(scale: CGFloat) -> CGFloat {
-        TrainCapsule.size * scale * 0.65 + 4
-    }
-
-    /// The annotation's anchor: left of the label, outside it, on the marker's centre, so the
-    /// label hangs beside the marker. With no width yet, the label is not shown.
-    static func anchor(width: CGFloat, scale: CGFloat) -> UnitPoint {
-        UnitPoint(x: -gap(scale: scale) / max(width, 1), y: 0.5)
+    /// How far a label keeps from its marker's centre, at the marker's scale.
+    static func gaps(scale: CGFloat) -> LabelPlacer.Gaps {
+        let size = TrainCapsule.size * scale
+        return LabelPlacer.Gaps(horizontal: size * 0.65 + 4, vertical: size / 2 + 4)
     }
 
     var body: some View {
-        Text(.mapTrainTo(station: destination))
-            .font(.caption2.weight(.medium))
-            .padding(.horizontal, 4)
-            .background(.regularMaterial, in: .rect(cornerRadius: 4))
-            .fixedSize()
+        HStack(spacing: 2) {
+            Image(systemName: "arrow.up")
+                .imageScale(.small)
+                .rotationEffect(.degrees(heading))
+            Text(verbatim: destination)
+        }
+        .font(.caption2.weight(.medium))
+        .padding(.horizontal, 4)
+        .background(.regularMaterial, in: .rect(cornerRadius: 4))
+        .fixedSize()
     }
 }
 
@@ -139,7 +142,7 @@ nonisolated struct TrainBullet: SwiftUI.Shape {
 #Preview {
     VStack(spacing: 20) {
         TrainCapsule(color: LinePalette().color(forLine: 0), heading: 290, destination: "Kaunas", atStation: false)
-        TrainLabel(destination: "Kaunas")
+        TrainLabel(destination: "Kaunas", heading: 290)
         TrainCapsule(color: LinePalette().color(forLine: 1), heading: 90, destination: "Vilnius", atStation: true)
         TrainCapsule(
             color: LinePalette().color(forLine: 1), heading: 90, destination: "Vilnius", atStation: true, compact: true)

@@ -207,8 +207,9 @@ struct MapScreen {
     }
 
     /// Taps the label of the train to `destination` nearest the middle of the map, not its
-    /// marker. Labels show at city zoom, as after Follow. VoiceOver reads no label, so the tap
-    /// goes where the label hangs: 0.65 of the marker's width right of its centre, and 4 points more.
+    /// marker. Labels show at city zoom, as after Follow. VoiceOver reads no label, and a label
+    /// takes the first free side of its marker, so the tap tries each side in the app's order,
+    /// right, left, below, above, until the train's page opens.
     func tapLabel(ofTrainTo destination: String, file: StaticString = #filePath, line: UInt = #line) {
         let sight = followSight(file: file, line: line)
         let middle = CGPoint(x: sight.midX, y: sight.midY)
@@ -220,8 +221,16 @@ struct MapScreen {
         guard let frame = nearest?.frame else {
             return XCTFail("Map: no train to \(destination) shows", file: file, line: line)
         }
-        let point = CGPoint(x: frame.midX + frame.width * 0.65 + 4 + 12, y: frame.midY)
-        journey.app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+        // The app's gaps: 0.65 of the marker's width and 4 points sideways, half of it and 4 points
+        // up or down; then a few points into the label.
+        let (across, down) = (frame.width * 0.65 + 4 + 12, frame.width / 2 + 4 + 8)
+        let sides = [CGVector(dx: across, dy: 0), CGVector(dx: -across, dy: 0), CGVector(dx: 0, dy: down), CGVector(dx: 0, dy: -down)]
+        let title = journey.element(A11yID.Train.title)
+        for side in sides where !title.exists {
+            journey.app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX + side.dx, dy: frame.midY + side.dy)).tap()
+            _ = title.waitForExistence(timeout: 2)
+        }
     }
 
     /// Once the map follows a train to `destination`, such a train stands near the middle of
