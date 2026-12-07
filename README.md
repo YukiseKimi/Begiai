@@ -7,26 +7,30 @@ An iPhone app that shows LTG Link trains running across Lithuania. Each train's 
 Bėgiai is in beta on TestFlight. It is not on the App Store yet.
 
 <p align="center">
-  <img src="docs/map.gif" width="360" alt="The map around Vilnius in dark mode, with LTG Link trains moving along their lines, sped up 60 times">
+  <img src="docs/map.gif" width="360" alt="Vilnius close up in dark mode, with LTG Link trains moving along their lines, each with a label of where it goes, sped up 30 times">
 </p>
 
 <p align="center">
-  <img src="docs/01-map.jpg" width="180" alt="The map of Vilnius in light mode, with the lines panel">
-  <img src="docs/02-train.jpg" width="180" alt="A train's page, with its stops and the next station">
-  <img src="docs/03-line-diagram.jpg" width="180" alt="The Line Diagram of Vilnius – Kaunas, with each train between two stations">
-  <img src="docs/04-board.jpg" width="180" alt="The Vilnius departure board">
+  <img src="docs/01-map.jpg" width="150" alt="The map of Lithuania in light mode, with every running train and the lines panel">
+  <img src="docs/05-follow.jpg" width="150" alt="The map close up, following a train to Vilnius, with each train's label showing where it goes">
+  <img src="docs/02-train.jpg" width="150" alt="A train's page, with its stops and the next station">
+  <img src="docs/03-line-diagram.jpg" width="150" alt="The Line Diagram of Vilnius – Kaunas, with each train between two stations">
+  <img src="docs/04-board.jpg" width="150" alt="The Vilnius departure board">
 </p>
 
 ## What it does
 
 - Draws every line on a muted Apple map and moves each running train along its track. Where lines share a track, each line gets its own stripe, side by side.
-- Lists the lines in a panel over the map. Star the lines and stations you use, and they come first. Stars stay on your iPhone.
-- Opens a page for each train, with its stops and its next station. A train that stands at a station links to that station.
+- Close up, each train has a small label with its destination and an arrow the way it runs. A label moves to a free side, so it never covers another train or a station.
+- Lists the lines in a panel over the map, with a station search and a filter for international trains. Star the lines and stations you use, and they come first. Stars stay on your iPhone.
+- Opens a page for each train, with its stops and its next station, from a tap on the train or on its label. A train that stands at a station links to that station.
+- Follows a train: the map keeps it in view, and a Live Activity shows its journey on the Lock Screen and in the Dynamic Island.
 - Shows a station's next departures on an LED-style board, with the minutes to go within the hour.
-- The Line Diagram tab shows one line from end to end, with each train between two stations and how often trains run.
+- The Line Diagram tab shows one line from end to end, with each train between two stations and how often trains run. Swipe sideways for the next line. Tap a train to see it on the map with its timetable, or a station for its board.
 - At night, when no train runs, it names the first train of the morning.
 - Centres the map on you. It asks for your location only after you tap the button.
-- Supports VoiceOver, large text and Reduce Motion, with settings for larger train markers and high contrast.
+- On iPhone Duo, opened, a train or a station opens in a column beside the map, and a station in a column beside the Line Diagram.
+- Supports VoiceOver, large text and Reduce Motion, with settings for larger train markers and high contrast. In English and Lithuanian.
 - Gets a fresh timetable each day and says when the timetable it has is getting old.
 - Has an optional tip jar in About. A tip unlocks nothing.
 

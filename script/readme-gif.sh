@@ -1,10 +1,10 @@
 #!/bin/bash
-# Records the map around Vilnius in dark mode with the trains moving, and writes docs/map.gif
+# Records Vilnius close up in dark mode, the trains moving with their labels, and writes docs/map.gif
 # for the README.
 #   BEGIAI_SIM=<udid> script/readme-gif.sh
 # The simulator should be an iPhone 17 Pro, en_US, with the status bar at 9:41 (as in
 # Store/Screenshots/notes.md). The drive StoreShotsJourney/test07MapTimelapse launches the
-# sealed app on the frozen timetable of 17 Nov 2026 at 07:20 in Vilnius, with the clock 60
+# sealed app on the frozen timetable of 17 Nov 2026 at 07:20 in Vilnius, with the clock 30
 # times faster, zooms to Vilnius, and writes a `ready` file; this script then records 12 s.
 # It sets the simulator to dark mode, and back to light when it ends.
 set -uo pipefail
@@ -41,7 +41,7 @@ wait "$drive" || { echo "readme-gif: the drive failed"; cat "$work/drive.log"; e
 
 mkdir -p docs
 # The top 62% of the screen: the map and the panel's header, without its list.
-filters="fps=12,crop=iw:ih*0.62:0:0,scale=360:-1:flags=lanczos"
+filters="fps=12,crop=iw:ih*0.62:0:0,scale=400:-1:flags=lanczos"
 ffmpeg -loglevel error -y -i "$work/map.mp4" -vf "$filters,palettegen=stats_mode=diff" "$work/palette.png" || exit 1
 ffmpeg -loglevel error -y -i "$work/map.mp4" -i "$work/palette.png" \
   -lavfi "$filters [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" docs/map.gif || exit 1
