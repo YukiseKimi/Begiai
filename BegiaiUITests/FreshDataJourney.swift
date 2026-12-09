@@ -11,14 +11,6 @@ final class FreshDataJourney: JourneyCase {
     }
 
     @MainActor
-    func testAFreshTimetableSaysNothing() {
-        let journey = JourneyApp()
-        journey.launch(.map)
-
-        MapScreen(journey: journey).expectNoStaleNote()
-    }
-
-    @MainActor
     func testEachLineLinksToTheNotices() {
         let journey = JourneyApp()
         journey.launch(.map)

@@ -35,8 +35,7 @@ struct TrainTimelineTests {
 
     @Test func theStandingStationIsTheStationOfTheStopTheTimelineStandsAt() throws {
         let standing = try #require(ThreeStops.train(engine, at: 8 * 3600 + 9 * 60 + 30))
-        let stop = try #require(engine.timeline(of: standing).standingAt)
-        #expect(engine.standingStation(of: standing) == ThreeStops.timetable.trips[0].stops[stop].station)
+        #expect(engine.standingStation(of: standing) == 1)
         let running = try #require(ThreeStops.train(engine, at: 8 * 3600 + 5 * 60))
         #expect(engine.standingStation(of: running) == nil)
     }

@@ -19,9 +19,10 @@ struct MapColumn<Map: View, Panel: View>: View {
     let panel: Panel
     /// True while a fold divides the screen, so the panel has a side of its own.
     @State private var divided = false
-    @State private var mapEdge = TrailingEdge()
-    @State private var columnMinX: CGFloat = 0
+    @State private var mapEdge = HorizontalEdges()
+    @State private var columnFrame = CGRect.zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
 
     init(
         identifier: String = A11yID.Map.column, shows: Bool = true, withinSafeArea: Bool = false,
@@ -34,16 +35,26 @@ struct MapColumn<Map: View, Panel: View>: View {
         self.panel = panel()
     }
 
+    private var trailingInset: CGFloat {
+        guard !divided, shows, columnFrame.width > 0 else { return 0 }
+        if layoutDirection == .rightToLeft {
+            let leadingEdge = withinSafeArea ? mapEdge.safeMinX : mapEdge.screenMinX
+            return max(0, columnFrame.maxX - leadingEdge)
+        }
+        let trailingEdge = withinSafeArea ? mapEdge.safeMaxX : mapEdge.screenMaxX
+        return max(0, trailingEdge - columnFrame.minX)
+    }
+
     var body: some View {
         // The overlay style puts the primary view over the secondary one on a flat screen, and
         // the secondary above or before the fold, the primary below or after it.
         ArrangementView {
             if shows {
                 ColumnGlass(identifier: identifier, divided: divided, content: panel)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .global).minX
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .global)
                     } action: {
-                        columnMinX = $0
+                        columnFrame = $0
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -53,14 +64,15 @@ struct MapColumn<Map: View, Panel: View>: View {
             map(
                 divided || !shows
                     ? EdgeInsets()
-                    : EdgeInsets(
-                        top: 0, leading: 0, bottom: 0,
-                        trailing: max(0, (withinSafeArea ? mapEdge.safeMaxX : mapEdge.screenMaxX) - columnMinX))
+                    : EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: trailingInset)
             )
             // The map reaches under the safe area, such as the tab strip on the right of the
             // open Duo held wide, so the screen's edge is past the map's frame by that inset.
-            .onGeometryChange(for: TrailingEdge.self) {
-                TrailingEdge(safeMaxX: $0.frame(in: .global).maxX, inset: $0.safeAreaInsets.trailing)
+            .onGeometryChange(for: HorizontalEdges.self) {
+                let frame = $0.frame(in: .global)
+                return HorizontalEdges(
+                    safeMinX: frame.minX, safeMaxX: frame.maxX,
+                    leadingInset: $0.safeAreaInsets.leading, trailingInset: $0.safeAreaInsets.trailing)
             } action: {
                 mapEdge = $0
             }
@@ -69,7 +81,7 @@ struct MapColumn<Map: View, Panel: View>: View {
         // With Reduce Motion the column shows and goes at once.
         .animation(reduceMotion ? nil : .snappy, value: shows)
         .onGeometryChange(for: Bool.self) {
-            !$0.reservedRegions(kind: .division).isEmpty
+            $0.reservedRegions(kind: .division).contains(where: \.isActive)
         } action: {
             divided = $0
         }
@@ -77,12 +89,15 @@ struct MapColumn<Map: View, Panel: View>: View {
 
 }
 
-/// Where the map's safe area ends on its trailing side, and the screen's edge past it.
-nonisolated private struct TrailingEdge: Equatable {
+/// Where the map's safe area starts and ends horizontally, and the screen edges past them.
+nonisolated private struct HorizontalEdges: Equatable {
+    var safeMinX: CGFloat = 0
     var safeMaxX: CGFloat = 0
-    var inset: CGFloat = 0
+    var leadingInset: CGFloat = 0
+    var trailingInset: CGFloat = 0
 
-    var screenMaxX: CGFloat { safeMaxX + inset }
+    var screenMinX: CGFloat { safeMinX - trailingInset }
+    var screenMaxX: CGFloat { safeMaxX + trailingInset }
 }
 
 /// The panel in a glass column; on a side of its own beside a fold, it takes that whole side.

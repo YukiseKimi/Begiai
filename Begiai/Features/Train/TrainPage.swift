@@ -12,6 +12,7 @@ enum PageExit {
 /// leaves the state that presents it alone.
 enum PageClose {
     case selection(Binding<PageSelection?>)
+    case station(Binding<Int?>)
     case dismiss(DismissAction)
 }
 
@@ -19,15 +20,47 @@ extension EnvironmentValues {
     /// How the open page closes, which its Back or Close button reads: the binding that
     /// opened it, or the dismiss action of the sheet that shows it.
     @Entry var pageClose: PageClose?
-    /// Opens a train on the Map tab, which the Line Diagram's trains call; RootView sets it.
-    @Entry var openTrainOnMap = OpenTrainOnMap { _ in }
 }
 
 /// Opens a train on the Map tab: its page, and the map following it at the zoom it has.
-struct OpenTrainOnMap {
-    let action: (TrainState.ID) -> Void
+/// Owned once by `RootView` as an `@Observable` instance so redraws never re-inject closures
+/// into the environment.
+@Observable
+final class TrainMapRouter {
+    @ObservationIgnored var openTrain: ((TrainState.ID) -> Void)?
 
-    func callAsFunction(_ train: TrainState.ID) { action(train) }
+    func open(_ train: TrainState.ID) {
+        openTrain?(train)
+    }
+}
+
+/// Value-type Follow control passed to `TrainPage`, replacing per-tick `Binding(get:set:)` closures.
+struct FollowControl {
+    let state: FollowState
+    let train: TrainState
+    let timeline: TrainTimeline
+    let tripID: String
+    let lineName: String
+    let colour: Int
+    let follower: TrainFollower
+    let time: any TimeSource
+    @Binding var following: TrainState.ID?
+
+    func tap() {
+        let next = state.tapped
+        following = next == .following ? train.id : nil
+        switch next {
+        case .off:
+            follower.unfollow()
+        case .following where !follower.isFollowing(trip: tripID, day: train.day):
+            follower.follow(
+                FollowedTrain(
+                    timeline: timeline, trip: tripID, day: train.day, line: lineName,
+                    colour: colour, shift: Date.now.timeIntervalSince(time.now)))
+        case .following, .released:
+            break
+        }
+    }
 }
 
 /// What the fixed top of a train's page shows: its heading, and where the train is now.
@@ -89,12 +122,13 @@ struct TrainPage: View {
     let heading: TrainHeading?
     let color: Color
     /// Nil where nothing can follow the train: the page then shows no Follow button.
-    var following: Binding<FollowState>?
+    var followControl: FollowControl?
     var exit = PageExit.back
     /// Where the place line opens its station's board, so the station of a train is one tap
     /// away, also where trains cover its marker on the map: the panel's own page, or a page in
     /// place in the Line Diagram's sheet, so the sheet stays up.
     @Binding var stationPage: PageSelection?
+    @Environment(TrainFollower.self) private var follower
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -102,8 +136,8 @@ struct TrainPage: View {
                 PageExitButton(exit: exit)
                     .accessibilityIdentifier(A11yID.Train.back)
                 Spacer()
-                if heading != nil, let following {
-                    FollowButton(state: following, color: color)
+                if heading != nil, let followControl {
+                    FollowButton(control: followControl, color: color)
                         .accessibilityIdentifier(A11yID.Train.follow)
                 }
             }
@@ -129,6 +163,11 @@ struct TrainPage: View {
                                 time: place.time, minutes: place.minutes, stationPage: $stationPage)
                         }
                         ScheduledBadge()
+                        if followControl?.state.isFollowed == true, follower.lockScreenUnavailable {
+                            Text(.trainLockScreenUnavailable)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -162,15 +201,15 @@ private struct TrainTitle: View {
 /// Follow; Following while the map keeps the train in the middle; Show train once the map was
 /// moved away from the followed train, which the Lock Screen still shows.
 private struct FollowButton: View {
-    @Binding var state: FollowState
+    let control: FollowControl
     let color: Color
     /// Says whether the followed train's Live Activity shows.
     @Environment(TrainFollower.self) private var follower
 
+    private var state: FollowState { control.state }
+
     var body: some View {
-        Button {
-            state = state.tapped
-        } label: {
+        Button(action: control.tap) {
             Label {
                 Text(title)
             } icon: {
@@ -190,7 +229,9 @@ private struct FollowButton: View {
             case .released: nil
             }
         }
-        .accessibilityValue(state.isFollowed && follower.onLockScreen ? Text(.trainOnLockScreen) : Text(verbatim: ""))
+        .accessibilityValue(
+            (state.isFollowed || follower.followed == nil) && follower.onLockScreen ? Text(.trainOnLockScreen) : Text(verbatim: "")
+        )
     }
 
     /// As in Maps: filled while the map keeps the train in the middle, an outline when not.
@@ -239,10 +280,12 @@ private struct PlaceLink: View {
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }
+            .frame(minHeight: 44, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityInputLabels([Text(verbatim: station)])
         .accessibilityHint(Text(.boardStationHint))
         .accessibilityIdentifier(A11yID.Train.now)
     }
@@ -337,6 +380,7 @@ struct PageExitButton: View {
     private func perform() {
         switch close {
         case .selection(let selection): selection.wrappedValue = nil
+        case .station(let station): station.wrappedValue = nil
         case .dismiss(let dismiss): dismiss()
         // Each place that shows a page sets how it closes; a page that forgets would have a
         // Back button that does nothing, so a debug build stops here.
@@ -446,20 +490,20 @@ private struct StopMark: View {
     let progress: Double?
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack(alignment: .center) {
             Rectangle()
                 .fill(passed ? color.opacity(0.35) : color)
                 .frame(width: 4)
             Circle()
+                .fill(passed ? AnyShapeStyle(color) : AnyShapeStyle(.background))
                 .strokeBorder(color, lineWidth: 3)
-                .background(passed ? color : Color(.systemBackground), in: .circle)
                 .frame(width: 14, height: 14)
-                .padding(.top, 15)
             if let progress, progress > 0 {
-                Circle()
-                    .fill(color)
-                    .frame(width: 10, height: 10)
-                    .offset(y: 17 - 22 * (1 - progress))
+                StopProgressLayout(progress: progress) {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 10, height: 10)
+                }
             }
         }
         // At least 44 points tall, and as tall as the row at large text sizes, so the line
@@ -470,7 +514,23 @@ private struct StopMark: View {
     }
 }
 
+/// Places the between-stops progress dot proportionally along the row without `GeometryReader`.
+private struct StopProgressLayout: Layout {
+    let progress: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let centre = bounds.height / 2
+        let y = bounds.minY + centre * progress
+        for subview in subviews {
+            subview.place(at: CGPoint(x: bounds.midX, y: y), anchor: .center, proposal: .unspecified)
+        }
+    }
+}
+
 #Preview {
-    TrainPage(
-        heading: nil, color: .blue, following: .constant(.off), stationPage: .constant(nil))
+    TrainPage(heading: nil, color: .blue, stationPage: .constant(nil))
 }

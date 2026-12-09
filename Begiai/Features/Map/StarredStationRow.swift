@@ -14,7 +14,7 @@ struct StarredStation: Identifiable {
     /// The starred stations that the timetable has, by name, each with its next train at `now`.
     static func all(_ names: Set<String>, engine: MotionEngine, now: Date) -> [StarredStation] {
         names.sorted().compactMap { name in
-            engine.stationNames.firstIndex(of: name).map { index in
+            engine.stationIndexByName[name].map { index in
                 let next = engine.departures(from: index, at: now, limit: 1).first
                 return StarredStation(index: index, name: name, next: next, minutes: next?.time.minutes(after: now))
             }
@@ -66,6 +66,7 @@ struct StarredStationRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityInputLabels([Text(verbatim: station.name)])
         .accessibilityHint(Text(.boardStationHint))
         .accessibilityIdentifier(A11yID.Map.starredStation)
     }

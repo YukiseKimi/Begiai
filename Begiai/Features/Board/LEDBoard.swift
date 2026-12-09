@@ -182,7 +182,7 @@ private struct BoardCountdown: View {
         if minutes <= 60 {
             Text(minutes == 0 ? .boardNow : .trainIn(minutes: minutes))
                 .monospacedDigit()
-                .opacity(0.85)
+                .foregroundStyle(LEDBoard.amber.secondary)
         }
     }
 }

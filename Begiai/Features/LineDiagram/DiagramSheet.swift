@@ -11,15 +11,17 @@ struct DiagramSheet: View {
     @Query private var stars: [Star]
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
-            let now = time.now
-            let name = engine.stationNames[station]
-            VStack(alignment: .leading, spacing: 12) {
-                StationHeader(name: name, starred: stars.names(.station).contains(name), exit: .close)
-                StationBoard(engine: engine, station: station, now: now)
+        let name = engine.stationNames[station]
+        VStack(alignment: .leading, spacing: 12) {
+            StationHeader(name: name, starred: stars.names(.station).contains(name), exit: .close)
+            TimelineView(.periodic(from: Self.tickStart, by: 1)) { context in
+                StationBoard(engine: engine, station: station, now: time.now, tick: context.date)
             }
-            .padding(.top)
-            .frame(maxHeight: .infinity, alignment: .top)
         }
+        .padding(.top)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
+
+    /// Fixed schedule anchor so redraws never restart the timeline or trigger a feedback loop.
+    private static let tickStart = Date(timeIntervalSinceReferenceDate: 0)
 }

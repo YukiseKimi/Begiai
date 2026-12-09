@@ -36,6 +36,7 @@ public struct BundleBuilder {
         var report = BundleReport()
         let routes = try readRoutes(folder)
         var gtfsTrips = try readTrips(folder, routes: routes)
+        guard !gtfsTrips.isEmpty else { throw BundleError.noTrips(agency: agency) }
         let stopTimes = try readStopTimes(folder, trips: Set(gtfsTrips.map(\.id)))
         gtfsTrips = gtfsTrips.filter { (stopTimes[$0.id]?.count ?? 0) >= 2 }
         guard !gtfsTrips.isEmpty else { throw BundleError.noTrips(agency: agency) }
@@ -186,13 +187,13 @@ public struct BundleBuilder {
         var points: [String: [(Int, Coordinate)]] = [:]
         let shapes = try CSVFile(url: folder.appending(path: "shapes.txt"))
         let firstColumnIsID = shapes.columns["shape_id"] == 0
-        let prefixes = Set(ids.map { Array("\($0),".utf8) })
+        let prefixes = Set(ids.map { Data("\($0),".utf8) })
         shapes.rows(
             where: { line in
                 guard firstColumnIsID else { return true }
                 guard let comma = line.firstIndex(of: 0x2C) else { return false }
                 let id = line[line.startIndex...comma]
-                return prefixes.contains(Array(id)) || id.first == 0x22
+                return prefixes.contains(id) || id.first == 0x22
             },
             { row in
                 guard ids.contains(row["shape_id"]), let latitude = Double(row["shape_pt_lat"]), let longitude = Double(row["shape_pt_lon"])
@@ -290,7 +291,9 @@ public struct BundleBuilder {
     private func seconds(_ text: String) throws -> Int {
         let pieces = text.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)
         let parts = pieces.compactMap { Int($0) }
-        guard pieces.count == 3, parts.count == 3, parts[1] < 60, parts[2] < 60 else { throw BundleError.badTime(text) }
+        guard pieces.count == 3, parts.count == 3,
+            parts[0] >= 0, parts[1] >= 0, parts[2] >= 0, parts[1] < 60, parts[2] < 60
+        else { throw BundleError.badTime(text) }
         return parts[0] * 3600 + parts[1] * 60 + parts[2]
     }
 

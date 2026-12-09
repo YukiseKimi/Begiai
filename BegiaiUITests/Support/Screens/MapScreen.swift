@@ -33,9 +33,11 @@ struct MapScreen {
 
     func expectOnlyLine(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let names = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.lineName)
-        journey.wait(for: names.firstMatch, "a starred line", on: "Map (Starred)", file: file, line: line)
+        let settled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in names.count == 1 && names.firstMatch.label == name }, object: nil)
         XCTAssertEqual(
-            names.allElementsBoundByIndex.map(\.label), [name], "Map (Starred): the list is not just \(name)", file: file, line: line)
+            XCTWaiter.wait(for: [settled], timeout: 5), .completed,
+            "Map (Starred): the list is \(names.allElementsBoundByIndex.map(\.label)), not [\(name)]", file: file, line: line)
     }
 
     @discardableResult
@@ -55,7 +57,9 @@ struct MapScreen {
     /// at the station; a train that another marker covers is left for the next.
     func openFirstTrain(to destinations: [String], file: StaticString = #filePath, line: UInt = #line) {
         guard !destinations.isEmpty else {
-            movingTrainsAboveThePanel(file: file, line: line).first?.tap()
+            if let first = movingTrainsAboveThePanel(file: file, line: line).first {
+                journey.spot(centre(of: first.frame)).tap()
+            }
             return
         }
         journey.wait(for: journey.element(A11yID.Map.train), "a train", on: "Map", file: file, line: line)
@@ -109,25 +113,35 @@ struct MapScreen {
         return ""
     }
 
+    /// A train marker read from a single accessibility snapshot.
+    private struct TrainMark {
+        let label: String
+        let frame: CGRect
+    }
+
     /// The trains above the panel that a tap opens: moving, so the tap opens the train and
-    /// not its station, and clear of every station marker.
-    private func movingTrainsAboveThePanel(file: StaticString, line: UInt) -> LazyFilterSequence<[XCUIElement]> {
+    /// not its station, and clear of every station marker. Read from one snapshot (1 IPC).
+    private func movingTrainsAboveThePanel(file: StaticString, line: UInt) -> [TrainMark] {
         journey.wait(for: journey.element(A11yID.Map.train), "a train", on: "Map", file: file, line: line)
         let sight = mapInSight(file: file, line: line)
-        let trains = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.train).allElementsBoundByIndex
-        let stations = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.station).allElementsBoundByIndex
-            .map(\.frame)
-        let clear = { (train: XCUIElement) in stations.allSatisfy { !$0.intersects(train.frame) } }
-        // A tap on the centre of a standing train opens its station, so pick a moving train.
-        let moving = { (train: XCUIElement) in (train.value as? String) != Self.standing }
-        return trains.lazy.filter { $0.isHittable && sight.contains(centre(of: $0.frame)) && clear($0) && moving($0) }
+        let nodes = journey.snapshotElements(identifiers: [A11yID.Map.train, A11yID.Map.station])
+        let stations = nodes.filter { $0.identifier == A11yID.Map.station }.map(\.frame)
+        return nodes.compactMap { node -> TrainMark? in
+            guard node.identifier == A11yID.Map.train,
+                !node.frame.isEmpty,
+                sight.contains(centre(of: node.frame)),
+                (node.value as? String) != Self.standing,
+                stations.allSatisfy({ !$0.intersects(node.frame) })
+            else { return nil }
+            return TrainMark(label: node.label, frame: node.frame)
+        }
     }
 
     /// Taps a train and returns its destination, from its VoiceOver label.
     @discardableResult
-    private func open(_ train: XCUIElement, file: StaticString, line: UInt) -> String {
+    private func open(_ train: TrainMark, file: StaticString, line: UInt) -> String {
         let label = train.label
-        train.tap()
+        journey.spot(centre(of: train.frame)).tap()
         guard let range = label.range(of: "Train to "), let end = label.range(of: ", scheduled") else {
             XCTFail("Map: a train reads \(label)", file: file, line: line)
             return ""
@@ -189,9 +203,12 @@ struct MapScreen {
         field.tap()
         field.typeText(query)
         let results = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.searchResult)
-        journey.wait(for: results.firstMatch, "a station found for \(query)", on: "Map (search)", file: file, line: line)
+        let settled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in results.count == expected.count && results.allElementsBoundByIndex.map(\.label) == expected },
+            object: nil)
         XCTAssertEqual(
-            results.allElementsBoundByIndex.map(\.label), expected, "Map (search): \(query) finds the wrong stations",
+            XCTWaiter.wait(for: [settled], timeout: 5), .completed,
+            "Map (search): \(query) finds \(results.allElementsBoundByIndex.map(\.label)), not \(expected)",
             file: file, line: line)
         results.firstMatch.tap()
     }
@@ -227,8 +244,7 @@ struct MapScreen {
         let sides = [CGVector(dx: across, dy: 0), CGVector(dx: -across, dy: 0), CGVector(dx: 0, dy: down), CGVector(dx: 0, dy: -down)]
         let title = journey.element(A11yID.Train.title)
         for side in sides where !title.exists {
-            journey.app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: frame.midX + side.dx, dy: frame.midY + side.dy)).tap()
+            journey.spot(CGPoint(x: frame.midX + side.dx, y: frame.midY + side.dy)).tap()
             _ = title.waitForExistence(timeout: 2)
         }
     }
@@ -250,9 +266,8 @@ struct MapScreen {
         let middle = CGPoint(x: sight.midX, y: sight.midY)
         let trains = journey.app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", A11yID.Map.train))
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Train to \(destination),"))
-        // At city zoom a train's frame takes in its label, which hangs to the right of the
-        // marker; the marker is the square at the frame's left.
-        let marker = { (frame: CGRect) in CGPoint(x: frame.minX + frame.height / 2, y: frame.midY) }
+        // The marker centre is the square's midpoint (labels sit in separate annotations).
+        let marker = { (frame: CGRect) in CGPoint(x: frame.midX, y: frame.midY) }
         let centred = {
             trains.allElementsBoundByIndex.contains { hypot(marker($0.frame).x - middle.x, marker($0.frame).y - middle.y) < 40 }
         }
@@ -322,7 +337,8 @@ struct MapScreen {
     /// way a finger moves it, so that the panel follows the finger the whole way.
     func dragPanelHandle(toHeight height: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
         let handle = journey.wait(for: journey.element(A11yID.Map.panel), "the panel's handle", on: "Map", file: file, line: line)
-        let target = journey.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height))
+        let size = journey.window.frame.size
+        let target = journey.spot(CGPoint(x: size.width * 0.5, y: size.height * height))
         handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.2, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.3)
     }
@@ -355,11 +371,9 @@ struct MapScreen {
     private func emptySpot(file: StaticString, line: UInt) -> XCUICoordinate? {
         let sight = clearOfThePanel(by: 40, file: file, line: line)
         // Beside a column the buttons at the top right stand where the spots are.
-        let markers =
-            (journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.train).allElementsBoundByIndex
-            + journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.station).allElementsBoundByIndex
-            + [journey.element(A11yID.Map.locate), journey.element(A11yID.About.open)])
-            .map { $0.frame.insetBy(dx: -30, dy: -30) }
+        let markers = journey.snapshotElements(identifiers: [
+            A11yID.Map.train, A11yID.Map.station, A11yID.Map.locate, A11yID.About.open,
+        ]).map { $0.frame.insetBy(dx: -30, dy: -30) }
         let size = journey.window.frame.size
         let spots = stride(from: 0.15, through: 0.6, by: 0.05).flatMap { x in
             stride(from: 0.15, to: 0.45, by: 0.03).map { y in CGPoint(x: size.width * x, y: size.height * y) }
@@ -447,7 +461,7 @@ struct MapScreen {
     func trainsInSight(file: StaticString = #filePath, line: UInt = #line) -> Int {
         journey.wait(for: journey.element(A11yID.Map.train), "a train", on: "Map", timeout: 15, file: file, line: line)
         let sight = clearOfThePanel(by: 0, file: file, line: line)
-        return journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.train).allElementsBoundByIndex
+        return journey.snapshotElements(identifiers: [A11yID.Map.train])
             .count { sight.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
     }
 

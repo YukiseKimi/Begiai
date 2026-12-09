@@ -18,7 +18,7 @@ struct StationSearchField: View {
             // A field's own prompt keeps to one line and is cut at the field's edge, with no
             // “…”. This prompt wraps at large text sizes, and the field grows to hold it.
             Text(.mapSearch)
-                .foregroundStyle(Color(uiColor: .placeholderText))
+                .foregroundStyle(.tertiary)
                 .opacity(query.isEmpty ? 1 : 0)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -59,6 +59,8 @@ struct StationSearchField: View {
 /// The stations whose names hold the search, in place of the lines; a tap opens a board.
 struct StationResults: View {
     let names: [String]
+    /// Pre-folded station names for diacritic-insensitive matching without per-keystroke folding.
+    var foldedNames: [String]?
     /// The trips that call at each station, which put the busier stations first.
     var calls: [Int] = []
     let query: StationQuery
@@ -67,7 +69,13 @@ struct StationResults: View {
     @Binding var height: PanelHeight
 
     var body: some View {
-        let found = StationSearch.matches(query.text, in: names, calls: calls).map { FoundStation(index: $0, name: names[$0]) }
+        let matched =
+            if let foldedNames {
+                StationSearch.matches(query.text, inFolded: foldedNames, calls: calls)
+            } else {
+                StationSearch.matches(query.text, in: names, calls: calls)
+            }
+        let found = matched.map { FoundStation(index: $0, name: names[$0]) }
         List {
             ForEach(found) { station in
                 StationResultRow(station: station, selection: $selection, height: $height)

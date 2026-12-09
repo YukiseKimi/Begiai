@@ -9,8 +9,8 @@ struct LineSpine: View {
     let timetable: Timetable
     let color: Color
     let trains: [SpineTrain]
-    /// The Line Diagram's open page: a tap on a station or a train opens it.
-    @Binding var selection: PageSelection?
+    /// The Line Diagram's open station: a tap on a station opens its board.
+    @Binding var selection: Int?
 
     @ScaledMetric(relativeTo: .footnote) private var rowHeight: CGFloat = 64
     @ScaledMetric(relativeTo: .caption) private var tagHeight: CGFloat = 30
@@ -131,21 +131,26 @@ private struct SpineTag: Identifiable {
 private struct SpineStationButton: View {
     let station: SpineStation
     let color: Color
-    @Binding var selection: PageSelection?
+    @Binding var selection: Int?
     /// The namespace of the spine's VoiceOver rotors, where the button gives its entry.
     let rotor: Namespace.ID
 
     var body: some View {
         Button {
-            selection = .station(station.station)
+            selection = station.station
         } label: {
             Text(verbatim: station.name)
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(.background, in: .rect(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(color, lineWidth: 2))
+                .background {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(.background)
+                        .stroke(color, lineWidth: 2)
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityRotorEntry(id: station.row, in: rotor)
@@ -162,16 +167,19 @@ private struct SpineTrainButton: View {
     let color: Color
     /// The namespace of the spine's VoiceOver rotors, where the button gives its entry.
     let rotor: Namespace.ID
-    @Environment(\.openTrainOnMap) private var openOnMap
+    @Environment(TrainMapRouter.self) private var router
 
     var body: some View {
         Button {
-            openOnMap(train)
+            router.open(train)
         } label: {
             TrainTag(color: color, down: down, destination: destination)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityInputLabels([Text(verbatim: destination)])
         .accessibilityRotorEntry(id: train, in: rotor)
         .accessibilityIdentifier(A11yID.LineDiagram.train)
     }

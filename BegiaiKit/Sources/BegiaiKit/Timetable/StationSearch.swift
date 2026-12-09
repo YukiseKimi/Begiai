@@ -8,10 +8,15 @@ public enum StationSearch {
     /// `calls` (the trips that call at each name), so “vil” gives Vilnius before Vilkaviškis;
     /// stations as busy as each other go in alphabetical order. A query of only spaces finds nothing.
     public static func matches(_ query: String, in names: [String], calls: [Int] = []) -> [Int] {
+        matches(query, inFolded: names.map(fold), calls: calls)
+    }
+
+    /// Searches pre-folded station names, avoiding repeated case/diacritic folding on each keystroke.
+    public static func matches(_ query: String, inFolded foldedNames: [String], calls: [Int] = []) -> [Int] {
         let wanted = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !wanted.isEmpty else { return [] }
-        let found = names.indices.compactMap { index -> (index: Int, folded: String, prefix: Bool)? in
-            let folded = fold(names[index])
+        let found = foldedNames.indices.compactMap { index -> (index: Int, folded: String, prefix: Bool)? in
+            let folded = foldedNames[index]
             guard folded.contains(wanted) else { return nil }
             return (index, folded, folded.hasPrefix(wanted))
         }
@@ -21,7 +26,7 @@ public enum StationSearch {
         }.map(\.index)
     }
 
-    private static func fold(_ text: String) -> String {
+    public static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 }

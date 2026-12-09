@@ -9,8 +9,10 @@ extension Color {
     /// Nonisolated: SwiftUI resolves the colour off the main thread, so a main-actor provider
     /// (the default isolation of both targets) traps there.
     nonisolated init(lineSlot slot: Int) {
-        let light = LinePaletteRGB.light[slot % LinePaletteRGB.light.count]
-        let dark = LinePaletteRGB.dark[slot % LinePaletteRGB.dark.count]
+        let count = LinePaletteRGB.light.count
+        let index = ((slot % count) + count) % count
+        let light = LinePaletteRGB.light[index]
+        let dark = LinePaletteRGB.dark[index]
         self.init(
             UIColor { traits in
                 let rgb = traits.userInterfaceStyle == .dark ? dark : light
@@ -20,8 +22,10 @@ extension Color {
 }
 
 extension Date {
+    private static let vilniusTimeStyle = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: Vilnius.timeZone)
+
     /// The time in Vilnius, as the timetable gives it, wherever the iPhone is.
     var vilniusTime: String {
-        formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: Vilnius.timeZone))
+        formatted(Self.vilniusTimeStyle)
     }
 }

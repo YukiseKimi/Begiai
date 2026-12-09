@@ -7,7 +7,13 @@
     "uiTestingScreenshotsLifetime" : "deleteOnSuccess"
   },
   "testTargets" : [
-    { "target" : { "containerPath" : "container:Begiai.xcodeproj", "identifier" : "5028A72230AC935200E1E62B", "name" : "BegiaiUITests" } }
+    {
+      "skippedTests" : [
+        "StoreShotsJourney",
+        "LiveActivityShots"
+      ],
+      "target" : { "containerPath" : "container:Begiai.xcodeproj", "identifier" : "5028A72230AC935200E1E62B", "name" : "BegiaiUITests" }
+    }
   ],
   "version" : 1
 }

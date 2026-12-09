@@ -1,5 +1,6 @@
 import StoreKit
 import SwiftUI
+import os
 
 /// Three tips in About. A tip is a consumable that unlocks nothing: the app only finishes
 /// the transaction and says thank you.
@@ -25,6 +26,14 @@ struct TipJar: View {
             case .failed: "exclamationmark.triangle"
             }
         }
+
+        var identifier: String {
+            switch self {
+            case .thanked: A11yID.About.tipThanks
+            case .waiting: A11yID.About.tipWaiting
+            case .failed: A11yID.About.tipFailed
+            }
+        }
     }
 
     var body: some View {
@@ -37,7 +46,7 @@ struct TipJar: View {
                         .foregroundStyle(outcome == .thanked ? Color.pink : Color.secondary)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(A11yID.About.tipThanks)
+                .accessibilityIdentifier(outcome.identifier)
             }
             ForEach(Self.products, id: \.self) { id in
                 ProductView(id: id)
@@ -48,7 +57,7 @@ struct TipJar: View {
         } footer: {
             Text(.tipFooter)
         }
-        .onInAppPurchaseCompletion { _, result in
+        .onInAppPurchaseCompletion { product, result in
             switch result {
             case .success(.success(.verified(let transaction))):
                 await transaction.finish()
@@ -57,7 +66,13 @@ struct TipJar: View {
                 outcome = .waiting
             case .success(.userCancelled):
                 outcome = nil
-            default:
+            case .success(.success(.unverified(_, let error))):
+                Logger.begiai("tip").error("Unverified tip \(product.id, privacy: .public): \(String(describing: error), privacy: .public)")
+                outcome = .failed
+            case .failure(let error):
+                Logger.begiai("tip").error("Tip \(product.id, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                outcome = .failed
+            @unknown default:
                 outcome = .failed
             }
             // The row shows above the buy buttons, where VoiceOver focus is not.
@@ -70,7 +85,14 @@ struct TipJar: View {
     /// Finishes a tip that completed while the app was away, for example after Ask to Buy.
     static func finishUnfinished() async {
         for await update in Transaction.updates {
-            if case .verified(let transaction) = update { await transaction.finish() }
+            switch update {
+            case .verified(let transaction):
+                await transaction.finish()
+            case .unverified(let transaction, let error):
+                Logger.begiai("tip").error(
+                    "Skipped unverified background tip \(transaction.productID, privacy: .public): \(String(describing: error), privacy: .public)"
+                )
+            }
         }
     }
 }

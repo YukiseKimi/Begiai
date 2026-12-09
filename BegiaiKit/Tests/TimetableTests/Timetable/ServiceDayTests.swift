@@ -31,6 +31,33 @@ struct ServiceDayTests {
         #expect(!engine.trains(at: tenOClock.addingTimeInterval(-1)).contains { $0.day == clocksBack })
     }
 
+    @Test func onTheNightTheClocksGoForwardATrainStillLeavesAtItsTimetableTime() throws {
+        // Lithuania springs forward on Sunday 2026-03-29 (03:00 -> 04:00 EEST).
+        let clocksForward = ServiceDate(year: 2026, month: 3, day: 29)
+        let timetable = TinyTimetable.make(trips: [("morning", "1111111", 10 * 3600, 11 * 3600)])
+        let tenOClock = try #require(Vilnius.calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 10)))
+        let engine = MotionEngine(timetable: timetable)
+        let running = try #require(engine.trains(at: tenOClock).first { $0.day == clocksForward })
+        #expect(running.phase == .running)
+        #expect(running.metres == 0)
+        #expect(!engine.trains(at: tenOClock.addingTimeInterval(-1)).contains { $0.day == clocksForward })
+    }
+
+    @Test func serviceAddedAndRemovedPrecedenceAndShortWeekdays() {
+        let service = Service(
+            weekdays: "1000000", start: 20_261_101, end: 20_261_130,
+            added: [20_261_117, 20_261_205, 20_261_118], removed: [20_261_118])
+        // Added on Tuesday (normally off).
+        #expect(service.runs(on: ServiceDate(year: 2026, month: 11, day: 17)))
+        // Added outside start...end still runs.
+        #expect(service.runs(on: ServiceDate(year: 2026, month: 12, day: 5)))
+        // Removed wins over added.
+        #expect(!service.runs(on: ServiceDate(year: 2026, month: 11, day: 18)))
+        // Short weekdays string never traps.
+        let short = Service(weekdays: "1", start: 20_260_101, end: 20_261_231, added: [], removed: [])
+        #expect(!short.runs(on: ServiceDate(year: 2026, month: 11, day: 17)))
+    }
+
     @Test func aRemovedDateStopsTheService() {
         let timetable = TinyTimetable.make(trips: [("daily", "1111111", 8 * 3600, 9 * 3600)], removed: [tuesday.number])
         #expect(timetable.trips(on: tuesday).isEmpty)

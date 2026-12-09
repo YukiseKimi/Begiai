@@ -115,6 +115,7 @@ extension FollowedTrain {
     /// Where each stop sits on the journey bar of these runs, as `stopFractions(minimumShare:)`
     /// says. The runs may be on either clock, as only their lengths count.
     public static func stopFractions(of runs: [ClosedRange<Date>], minimumShare: Double = 0) -> [Double] {
+        guard !runs.isEmpty else { return [] }
         let durations = runs.map { $0.upperBound.timeIntervalSince($0.lowerBound) }
         let total = durations.reduce(0, +)
         let share = min(max(minimumShare, 0), 1 / Double(durations.count))
@@ -184,8 +185,18 @@ extension FollowedTrain {
     /// the activity then. Nil once the train has arrived.
     public func nextChange(after device: Date) -> Date? {
         let date = trainDate(device)
-        let events = stops.flatMap { [$0.arrival, $0.departure] }
-        return events.filter { $0 > date }.min().map(deviceDate)
+        let last = stops.count - 1
+        guard date < stops[last].arrival else { return nil }
+        var earliest = stops[last].arrival
+        if stops[0].departure > date, stops[0].departure < earliest {
+            earliest = stops[0].departure
+        }
+        for index in 1..<last {
+            let stop = stops[index]
+            if stop.arrival > date, stop.arrival < earliest { earliest = stop.arrival }
+            if stop.departure > date, stop.departure < earliest { earliest = stop.departure }
+        }
+        return deviceDate(earliest)
     }
 
     /// The dynamic part of the Live Activity: where the train was at the last update.

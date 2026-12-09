@@ -78,6 +78,30 @@ struct TimetableFeedTests {
         #expect(try await pages.feed().refresh(now: now.addingTimeInterval(25 * 3600), loaded: shipped) == .upToDate)
     }
 
+    @Test func transientBundleMismatchDoesNotLockOutRetry() async throws {
+        let pages = try FakePages(feedDate: 20_261_118, tamper: true)
+        let feed = try pages.feed()
+        #expect(await feed.refresh(now: now, loaded: shipped) == .failed("the bundle is not the one that the manifest names"))
+        // Once the server finishes deploying the matching bundle, retrying minutes later succeeds.
+        let fixed = try FakePages(feedDate: 20_261_118).feed()
+        #expect(await fixed.refresh(now: now.addingTimeInterval(60), loaded: shipped) == .saved(feedDate: 20_261_118))
+    }
+
+    @Test func concurrentRefreshesSerializeToSingleDownload() async throws {
+        let pages = try FakePages(feedDate: 20_261_118)
+        let feed = try pages.feed()
+        let outcomes = await withTaskGroup(of: TimetableFeed.Outcome.self) { group in
+            for _ in 0..<4 {
+                group.addTask { await feed.refresh(now: now, loaded: shipped) }
+            }
+            var results: [TimetableFeed.Outcome] = []
+            for await outcome in group { results.append(outcome) }
+            return results
+        }
+        #expect(outcomes.allSatisfy { $0 == .saved(feedDate: 20_261_118) })
+        #expect(pages.requests() == ["manifest.json", "timetable.json"])
+    }
+
     private func writeBundled(feedDate: Int? = nil) throws -> URL {
         let url = try #require(TestWorld.current).folder.appending(path: "bundled.json")
         var timetable = FourStations.timetable

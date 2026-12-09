@@ -18,7 +18,7 @@ struct WelcomeScreen {
             journey.wait(for: next, "the Next button", on: "Welcome", file: file, line: line).tap()
             // Either the next card shows, or Start closed the sheet.
             let moved = XCTNSPredicateExpectation(
-                predicate: NSPredicate { _, _ in !next.exists || title.label != shown }, object: nil)
+                predicate: NSPredicate { _, _ in !next.exists || (title.exists && title.label != shown) }, object: nil)
             XCTAssertEqual(
                 XCTWaiter.wait(for: [moved], timeout: 5), .completed, "Welcome: Next did not move on from \(shown)",
                 file: file, line: line)
