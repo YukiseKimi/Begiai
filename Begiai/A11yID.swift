@@ -45,6 +45,7 @@ enum A11yID {
 
     enum Timetable {
         static let stale = "timetable.stale"
+        static let failed = "timetable.failed"
     }
 
     enum Welcome {
@@ -59,6 +60,8 @@ enum A11yID {
         static let source = "about.source"
         static let unofficial = "about.unofficial"
         static let tipThanks = "about.tipThanks"
+        static let tipWaiting = "about.tipWaiting"
+        static let tipFailed = "about.tipFailed"
         static let largerMarkers = "about.largerMarkers"
         static let highContrast = "about.highContrast"
     }
@@ -125,9 +128,12 @@ enum A11yID {
         Entry(id: About.unofficial, element: "the note that the app is not from LTG", screen: "About"),
         Entry(id: About.largerMarkers, element: "the Larger markers toggle", screen: "About"),
         Entry(id: About.highContrast, element: "the High contrast toggle", screen: "About"),
-        Entry(id: About.tipThanks, element: "the thank-you, or the waiting or failed note, after a tip", screen: "About"),
+        Entry(id: About.tipThanks, element: "the thank-you after a completed tip", screen: "About"),
+        Entry(id: About.tipWaiting, element: "the waiting note after a pending tip", screen: "About"),
+        Entry(id: About.tipFailed, element: "the failure note after a failed tip", screen: "About"),
         Entry(id: Notices.link, element: "the link to LTG Link's notices", screen: "Line Diagram, Train"),
         Entry(id: Timetable.stale, element: "the note that the timetable is old", screen: "Map, Line Diagram"),
+        Entry(id: Timetable.failed, element: "the message shown when the timetable fails to load", screen: "Map, Line Diagram"),
         Entry(id: LiveActivity.title, element: "the title of a followed train's Live Activity", screen: "Lock Screen"),
         Entry(id: LiveActivity.bar, element: "the journey bar of a followed train's Live Activity", screen: "Lock Screen, Dynamic Island"),
         Entry(id: LiveActivity.next, element: "the next stop of a followed train's Live Activity", screen: "Lock Screen"),

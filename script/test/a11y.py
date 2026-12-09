@@ -9,31 +9,38 @@ table_path = root / "A11yID.md"
 
 constants = {}
 scope = []
-for line in source.splitlines():
+for raw_line in source.splitlines():
+    line = re.sub(r"//.*$", "", raw_line)
     if m := re.match(r"\s*(?:enum|struct) (\w+)[^{]*\{\s*$", line):
         scope.append(m.group(1))
     elif re.search(r"\{\s*$", line):
         scope.append(None)
-    elif m := re.match(r'\s*static let (\w+) = "([^"]+)"', line):
+    elif m := re.match(r'\s*static let (\w+)(?:\s*:\s*String)?\s*=\s*"([^"]+)"', line):
         constants[".".join([n for n in scope[1:] if n] + [m.group(1)])] = m.group(2)
     elif re.match(r"\s*\}\s*$", line) and scope:
         scope.pop()
 
-rows = re.findall(r'Entry\(id: ([\w.]+), element: "([^"]+)", screen: "([^"]+)"\)', source)
+rows = re.findall(r'Entry\(\s*id:\s*([\w.]+),\s*element:\s*"([^"]+)",\s*screen:\s*"([^"]+)"\s*\)', source)
 named = {ref for ref, _, _ in rows}
 missing = sorted(set(constants) - named)
 unknown = sorted(named - set(constants))
+by_value = {}
+for ref, val in constants.items():
+    by_value.setdefault(val, []).append(ref)
+duplicates = {val: sorted(refs) for val, refs in by_value.items() if len(refs) > 1}
 
 table = "# Accessibility identifiers\n\nGenerated from `Begiai/A11yID.swift` by `script/test.sh a11y`. Do not edit.\n\n"
 table += "| Identifier | Element | Screen |\n| --- | --- | --- |\n"
 table += "".join(f"| `{constants.get(ref, ref)}` | {element} | {screen} |\n" for ref, element, screen in rows)
 
-if missing or unknown:
+if missing or unknown or duplicates:
     print("A11Y CHECK FAILED")
     for ref in missing:
         print(f"  {ref} has no Entry row: add one to A11yID.entries")
     for ref in unknown:
         print(f"  Entry {ref} names no identifier")
+    for val, refs in sorted(duplicates.items()):
+        print(f"  duplicate identifier value '{val}' used by: {', '.join(refs)}")
     sys.exit(1)
 
 if "--check" in sys.argv:

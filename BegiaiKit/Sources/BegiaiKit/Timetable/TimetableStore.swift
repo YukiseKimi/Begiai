@@ -33,6 +33,8 @@ public final class TimetableStore {
     public private(set) var revision = 0
 
     private let feed: TimetableFeed?
+    private var isLoading = false
+    private var isAdopting = false
 
     public init(feed: TimetableFeed? = nil) {
         self.feed = feed
@@ -45,12 +47,15 @@ public final class TimetableStore {
     /// Loads the first timetable in `urls` that decodes and passes its check: a saved copy
     /// that is broken falls back to the one that the app ships.
     public func load(from urls: [URL]) async {
-        guard state == .loading, timetable == nil else { return }
+        guard !isLoading, state == .loading, timetable == nil else { return }
+        isLoading = true
+        defer { isLoading = false }
         var problems: [String] = []
         for url in urls {
+            guard !Task.isCancelled else { return }
             do {
-                let (timetable, tracks, lineColours) = try await Self.decode(url)
-                show(timetable, tracks: tracks, lineColours: lineColours)
+                let loaded = try await Self.decode(url)
+                show(loaded)
                 state = .ready
                 return
             } catch {
@@ -67,13 +72,15 @@ public final class TimetableStore {
     /// `stillIdle` is asked just before the swap: when it says no, the loaded timetable stays
     /// and the saved copy waits for the next call.
     public func adoptPending(stillIdle: @MainActor () -> Bool = { true }) async {
-        guard state == .ready, let feed, let loaded = timetable?.feedDate,
+        guard !isAdopting, state == .ready, let feed, let loaded = timetable?.feedDate,
             let url = await feed.pending(newerThan: loaded)
         else { return }
+        isAdopting = true
+        defer { isAdopting = false }
         do {
-            let (timetable, tracks, lineColours) = try await Self.decode(url)
-            guard let current = self.timetable?.feedDate, timetable.feedDate > current, stillIdle() else { return }
-            show(timetable, tracks: tracks, lineColours: lineColours)
+            let decoded = try await Self.decode(url)
+            guard let current = self.timetable?.feedDate, decoded.timetable.feedDate > current, stillIdle() else { return }
+            show(decoded)
         } catch {
             Logger.begiai("timetable").error(
                 "The saved timetable \(url.lastPathComponent, privacy: .public) was not adopted: \(String(describing: error), privacy: .public)"
@@ -81,19 +88,27 @@ public final class TimetableStore {
         }
     }
 
-    private func show(_ timetable: Timetable, tracks: [Track], lineColours: [Int]) {
-        self.tracks = tracks
-        self.lineColours = lineColours
-        self.timetable = timetable
-        let engine = MotionEngine(timetable: timetable)
-        self.engine = engine
-        bigStations = engine.bigStations()
-        diagrams = timetable.lines.indices.map { LineDiagram(line: $0, timetable: timetable) }
+    private struct LoadedBundle: Sendable {
+        let timetable: Timetable
+        let engine: MotionEngine
+        let tracks: [Track]
+        let bigStations: Set<Int>
+        let diagrams: [LineDiagram]
+        let lineColours: [Int]
+    }
+
+    private func show(_ loaded: LoadedBundle) {
+        tracks = loaded.tracks
+        lineColours = loaded.lineColours
+        timetable = loaded.timetable
+        engine = loaded.engine
+        bigStations = loaded.bigStations
+        diagrams = loaded.diagrams
         revision += 1
     }
 
     @concurrent
-    private static func decode(_ url: URL) async throws -> (Timetable, [Track], [Int]) {
+    private static func decode(_ url: URL) async throws -> LoadedBundle {
         let timetable = try JSONDecoder().decode(Timetable.self, from: Data(contentsOf: url))
         try timetable.check()
         let runs = timetable.trackRuns()
@@ -102,6 +117,9 @@ public final class TimetableStore {
                 id: index, lines: run.lines,
                 coordinates: run.coordinates.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
         }
-        return (timetable, tracks, timetable.lineColours(runs: runs))
+        let engine = MotionEngine(timetable: timetable)
+        return LoadedBundle(
+            timetable: timetable, engine: engine, tracks: tracks, bigStations: engine.bigStations(),
+            diagrams: LineDiagram.all(in: timetable), lineColours: timetable.lineColours(runs: runs))
     }
 }

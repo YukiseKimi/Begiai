@@ -44,10 +44,8 @@ struct TrackRunTests {
         #expect(abs(start.latitude - 55) * 110_540 < 1, "the branch leaves a gap at the junction")
     }
 
-    @Test func theShippedTimetableDrawsTheVilniusKaunasRailOnceForSeveralLines() throws {
-        let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "../../../Fixtures/timetable-20261117.json").standardizedFileURL
-        let timetable = try JSONDecoder().decode(Timetable.self, from: Data(contentsOf: url))
+    @Test func theFrozenTimetableDrawsTheVilniusKaunasRailOnceForSeveralLines() throws {
+        let timetable = try JSONDecoder().decode(Timetable.self, from: Data(contentsOf: SealedWorld.frozenTimetable))
         let runs = timetable.trackRuns()
         let kaunas = try #require(timetable.lines.firstIndex { $0.name == "Vilnius – Kaunas" })
         let klaipeda = try #require(timetable.lines.firstIndex { $0.name == "Vilnius – Klaipėda" })

@@ -22,38 +22,67 @@ public struct FirstTrain: Equatable, Sendable {
 
 extension MotionEngine {
     public func departures(from station: Int, at date: Date, limit: Int = 8) -> [Departure] {
-        let today = ServiceDate(date)
-        let rows = [today.adding(days: -1), today, today.adding(days: 1)].map(day).flatMap { day in
-            day.trips.flatMap { index -> [Departure] in
-                let stops = timetable.trips[index].stops
-                return stops.indices.dropLast().compactMap { at -> Departure? in
-                    guard stops[at].station == station else { return nil }
-                    let time = day.zero.addingTimeInterval(schedule(of: index).departures[at])
-                    guard time >= date else { return nil }
-                    return Departure(
-                        id: Departure.ID(trip: index, day: day.date, stop: at), time: time,
-                        destination: timetable.stations[stops[stops.count - 1].station].name,
-                        startsHere: at == 0, tomorrow: ServiceDate(time) > today)
+        guard callsByStation.indices.contains(station), limit > 0 else { return [] }
+        let (yesterday, today) = todayAndYesterday(at: date)
+        let tomorrow = day(today.date.adding(days: 1))
+        let tomorrowStart = today.nextMidnight
+        let calls = callsByStation[station]
+        if limit == 1 {
+            var earliest: (time: Date, trip: Int, day: ServiceDate, stop: Int)?
+            for serviceDay in [yesterday, today, tomorrow] {
+                for call in calls where serviceDay.tripSet.contains(call.trip) {
+                    let time = serviceDay.zero.addingTimeInterval(schedule(of: call.trip).departures[call.stop])
+                    guard time >= date else { continue }
+                    if earliest == nil || time < earliest!.time {
+                        earliest = (time, call.trip, serviceDay.date, call.stop)
+                    }
                 }
             }
+            guard let best = earliest else { return [] }
+            let stops = timetable.trips[best.trip].stops
+            return [
+                Departure(
+                    id: Departure.ID(trip: best.trip, day: best.day, stop: best.stop), time: best.time,
+                    destination: timetable.stations[stops[stops.count - 1].station].name,
+                    startsHere: best.stop == 0, tomorrow: best.time >= tomorrowStart)
+            ]
         }
-        return Array(rows.sorted { $0.time < $1.time }.prefix(limit))
+        var rows: [Departure] = []
+        for serviceDay in [yesterday, today, tomorrow] {
+            for call in calls where serviceDay.tripSet.contains(call.trip) {
+                let time = serviceDay.zero.addingTimeInterval(schedule(of: call.trip).departures[call.stop])
+                guard time >= date else { continue }
+                let stops = timetable.trips[call.trip].stops
+                rows.append(
+                    Departure(
+                        id: Departure.ID(trip: call.trip, day: serviceDay.date, stop: call.stop), time: time,
+                        destination: timetable.stations[stops[stops.count - 1].station].name,
+                        startsHere: call.stop == 0, tomorrow: time >= tomorrowStart))
+            }
+        }
+        rows.sort { $0.time < $1.time }
+        if rows.count > limit { rows.removeSubrange(limit...) }
+        return rows
     }
 
     public func firstTrain(after date: Date) -> FirstTrain? {
-        let today = ServiceDate(date)
-        let candidates = [today.adding(days: -1), today, today.adding(days: 1)].map(day).compactMap {
-            day -> FirstTrain? in
-            day.trips.compactMap { index -> FirstTrain? in
-                let stops = timetable.trips[index].stops
-                let time = day.zero.addingTimeInterval(schedule(of: index).departures[0])
-                guard time >= date else { return nil }
-                return FirstTrain(
-                    time: time, origin: timetable.stations[stops[0].station].name,
-                    destination: timetable.stations[stops[stops.count - 1].station].name)
-            }.min { $0.time < $1.time }
+        let (yesterday, today) = todayAndYesterday(at: date)
+        let tomorrow = day(today.date.adding(days: 1))
+        var earliest: (time: Date, trip: Int)?
+        for serviceDay in [yesterday, today, tomorrow] {
+            for index in serviceDay.trips {
+                let time = serviceDay.zero.addingTimeInterval(schedule(of: index).departures[0])
+                guard time >= date else { continue }
+                if earliest == nil || time < earliest!.time {
+                    earliest = (time, index)
+                }
+            }
         }
-        return candidates.min { $0.time < $1.time }
+        guard let best = earliest else { return nil }
+        let stops = timetable.trips[best.trip].stops
+        return FirstTrain(
+            time: best.time, origin: timetable.stations[stops[0].station].name,
+            destination: timetable.stations[stops[stops.count - 1].station].name)
     }
 
     public func bigStations(minimumTrips: Int = 10, spacingMetres: Double = 25_000) -> Set<Int> {

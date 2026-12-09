@@ -55,7 +55,22 @@ struct BundleBuilderTests {
         ]).write()
         let (timetable, report) = try BundleBuilder().build(feed: feed, feedDate: 20_261_117)
         #expect(timetable.trips.count == 1)
-        #expect(report.worstOffTrack.isFinite)
+        let stops = timetable.trips[0].stops
+        #expect(stops.count == 2 && stops[0].metres <= stops[1].metres)
+        #expect(report.worstOffTrack.isFinite && report.worstOffTrack > 0)
+    }
+
+    @Test(arguments: ["-1:00:00", "08:-5:00", "08:00:-1"])
+    func negativeStopTimesAreRejected(badTime: String) throws {
+        let feed = try SmallFeed(trips: [
+            .init(id: "90_neg", stops: [("A", badTime), ("C", "08:10:00")])
+        ]).write()
+        let error = #expect(throws: BundleError.self) { try BundleBuilder().build(feed: feed, feedDate: 20_261_117) }
+        guard case .badTime(let actual) = error else {
+            Issue.record("expected badTime, got \(String(describing: error))")
+            return
+        }
+        #expect(actual == badTime)
     }
 
     @Test func aFeedWithNoUsableTripsFailsInsteadOfWritingAnEmptyTimetable() throws {
@@ -108,7 +123,8 @@ struct SmallFeed {
     let trips: [Trip]
 
     func write() throws -> URL {
-        let folder = try #require(TestWorld.current).folder.appending(path: "feed", directoryHint: .isDirectory)
+        let folder = try #require(TestWorld.current).folder
+            .appending(path: "feed-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let files: [String: [String]] = [
             "routes.txt": ["agency_id,route_id,route_short_name,route_type", "90,90_r,833,2", "7,7_bus,M1,3"],

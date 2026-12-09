@@ -39,12 +39,18 @@ struct HermeticLaunch {
         let folder = FileManager.default.temporaryDirectory.appending(path: "BegiaiSealed", directoryHint: .isDirectory)
         guard let settings = UserDefaults(suiteName: sealedSettings) else { fatalError("Sealed launch: no settings suite") }
         if launch.reset {
-            try? FileManager.default.removeItem(at: folder)
+            do {
+                if FileManager.default.fileExists(atPath: folder.path) {
+                    try FileManager.default.removeItem(at: folder)
+                }
+            } catch {
+                Logger.begiai("sealed").error("Could not clear sealed folder: \(String(describing: error), privacy: .public)")
+            }
             settings.removePersistentDomain(forName: sealedSettings)
         }
         let time: any TimeSource =
             if let speed = launch.speed {
-                FastClock(start: launch.now ?? Date(), speed: speed)
+                FastClock(start: launch.now ?? .now, speed: speed)
             } else {
                 launch.now.map { FixedTime(now: $0) } ?? SystemTime()
             }

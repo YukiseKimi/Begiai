@@ -44,6 +44,17 @@ jobs:
             ln -sf "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/bin/timeout"
             echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           fi
+      - name: Format check
+        run: script/test.sh format
+      - name: Accessibility identifier check
+        run: script/test.sh a11y --check
+      - name: Formal TLA+ verification
+        run: |
+          if ! command -v java > /dev/null; then
+            brew list openjdk > /dev/null 2>&1 || brew install openjdk
+            export JAVA="$(brew --prefix openjdk)/bin/java"
+          fi
+          script/test.sh formal
       - name: Unit tests (headless swift test in BegiaiKit)
         run: script/test.sh unit
 

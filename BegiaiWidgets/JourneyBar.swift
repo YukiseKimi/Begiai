@@ -33,44 +33,6 @@ struct JourneyBar: View {
     }
 }
 
-/// Where each stop's dot and each run's bar sit on a bar `width` wide. A stop's place in the
-/// train's list is its identity: the stops of a followed train never change.
-struct JourneyMarks {
-    struct Run: Identifiable {
-        let id: Int
-        let interval: ClosedRange<Date>
-        let x: Double
-        let width: Double
-    }
-
-    struct Stop: Identifiable {
-        let id: Int
-        let x: Double
-        let size: Double
-        let filled: Bool
-        let ringed: Bool
-    }
-
-    let runs: [Run]
-    let stops: [Stop]
-
-    init(runs intervals: [ClosedRange<Date>], passed: Int, standing: Int?, width: Double, height: Double) {
-        let count = intervals.count + 1
-        let dot = min(height - 2, width / Double(count * 3))
-        let gap = max(1, dot / 4)
-        let span = width - dot
-        let fractions = FollowedTrain.stopFractions(of: intervals, minimumShare: (dot + 2 * gap + 2) / max(span, 1))
-        runs = intervals.indices.map { k in
-            Run(
-                id: k, interval: intervals[k], x: fractions[k] * span + dot + gap,
-                width: max(0, (fractions[k + 1] - fractions[k]) * span - dot - 2 * gap))
-        }
-        stops = (0..<count).map { k in
-            Stop(id: k, x: fractions[k] * span, size: dot, filled: k < passed || k == standing, ringed: k == standing)
-        }
-    }
-}
-
 /// The bar between two stops, which fills by itself over the run.
 private struct RunBar: View {
     let interval: ClosedRange<Date>

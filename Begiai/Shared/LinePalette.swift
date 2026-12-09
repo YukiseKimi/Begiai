@@ -1,6 +1,5 @@
 import BegiaiKit
 import SwiftUI
-import UIKit
 
 /// The colour of each line. The store gives each line a slot, so that lines that share track
 /// never share a colour; views read the palette from the environment. Each slot has a light
@@ -23,7 +22,9 @@ struct LinePalette: Equatable {
 
     /// The palette slot of a line, which the Live Activity takes with it.
     func slot(of line: Int) -> Int {
-        (slots.indices.contains(line) ? slots[line] : line) % Self.colors.count
+        let raw = slots.indices.contains(line) ? slots[line] : line
+        let count = Self.colors.count
+        return ((raw % count) + count) % count
     }
 }
 

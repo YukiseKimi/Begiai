@@ -42,6 +42,9 @@ def walk(node, trail):
         elif node.get("result") == "Failed":
             notes = [c.get("name", "") for c in node.get("children", []) if c.get("nodeType") == "Failure Message"]
             failures.append((trail + [node.get("name", "")], notes))
+        else:
+            result = node.get("result") or "Unknown"
+            failures.append((trail + [node.get("name", "")], [f"unexpected test result: {result}"]))
         return
     for child in node.get("children", []):
         walk(child, trail + ([node["name"]] if kind == "Test Suite" else []))

@@ -52,23 +52,30 @@ struct TimetableStoreFallbackTests {
 struct TimetableStorePendingTests {
     let now = SealedWorld.day
 
-    @Test func aNewerSavedTimetableReplacesTheLoadedOne() async throws {
+    @Test func aNewerSavedTimetableReplacesTheLoadedOneAndUpdatesDerivedState() async throws {
         let feed = try FakePages(feedDate: 20_261_118).feed()
         let store = try await loadedStore(feedDate: 20_261_117, feed: feed)
+        let loadedRevision = store.revision
         #expect(await feed.refresh(now: now, loaded: 20_261_117) == .saved(feedDate: 20_261_118))
         await store.adoptPending()
         #expect(store.timetable?.feedDate == 20_261_118)
-        #expect(store.engine != nil)
+        #expect(store.revision == loadedRevision + 1)
+        #expect(store.engine?.timetable.feedDate == 20_261_118)
+        #expect(!store.tracks.isEmpty)
+        #expect(store.diagrams.count == store.timetable?.lines.count)
+        #expect(store.lineColours.count == store.timetable?.lines.count)
         #expect(store.state == .ready)
     }
 
-    @Test func adoptingANewerTimetableRaisesTheRevision() async throws {
+    @Test func concurrentAdoptPendingAdoptsOnce() async throws {
         let feed = try FakePages(feedDate: 20_261_118).feed()
         let store = try await loadedStore(feedDate: 20_261_117, feed: feed)
-        let loaded = store.revision
+        let loadedRevision = store.revision
         #expect(await feed.refresh(now: now, loaded: 20_261_117) == .saved(feedDate: 20_261_118))
-        await store.adoptPending()
-        #expect(store.revision != loaded)
+        async let first: Void = store.adoptPending()
+        async let second: Void = store.adoptPending()
+        _ = await (first, second)
+        #expect(store.revision == loadedRevision + 1)
     }
 
     @Test func aPageOpenedDuringTheSwapKeepsTheLoadedTimetableUntilTheNextCall() async throws {

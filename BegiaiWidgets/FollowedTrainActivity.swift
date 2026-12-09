@@ -93,7 +93,10 @@ struct TrainFacts {
     var title: LocalizedStringResource { .activityTitle(origin: train.origin, destination: train.destination) }
 
     /// From the first departure to the last arrival, on the device clock, for the ring.
-    var journey: ClosedRange<Date> { train.deviceDate(train.departure)...train.deviceDate(train.arrival) }
+    var journey: ClosedRange<Date> {
+        let start = train.deviceDate(train.departure)
+        return start...max(start, train.deviceDate(train.arrival))
+    }
 }
 
 private struct LockScreenView: View {

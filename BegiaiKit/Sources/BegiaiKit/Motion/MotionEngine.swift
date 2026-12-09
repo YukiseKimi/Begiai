@@ -34,17 +34,47 @@ public struct MotionEngine: Sendable {
     public let timetable: Timetable
     /// The name of each station, by station index.
     public let stationNames: [String]
+    /// Station names pre-folded for diacritic-insensitive search.
+    public let foldedStationNames: [String]
+    /// First station index for each station name, for O(1) lookup of starred stations.
+    public let stationIndexByName: [String: Int]
     /// How many trips call at each station, by station index: the search puts busier stations
     /// first. Counted once here, not at each keystroke.
     public let callsPerStation: [Int]
+    /// Non-terminal calls `(trip, stop)` indexed by station, so departure boards scan only trips
+    /// calling at that station.
+    let callsByStation: [[(trip: Int, stop: Int)]]
     private let schedules: [(arrivals: [Double], departures: [Double])]
+    private let tripWindows: [(start: Double, end: Double)]
     private let days = DayCache()
 
     public init(timetable: Timetable) {
         self.timetable = timetable
-        stationNames = timetable.stations.map(\.name)
+        let names = timetable.stations.map(\.name)
+        stationNames = names
+        foldedStationNames = names.map(StationSearch.fold)
+        var byName: [String: Int] = Dictionary(minimumCapacity: names.count)
+        for (index, name) in names.enumerated() where byName[name] == nil {
+            byName[name] = index
+        }
+        stationIndexByName = byName
         callsPerStation = timetable.callsPerStation
-        schedules = timetable.trips.map(Self.times)
+        var byStation = Array(repeating: [(trip: Int, stop: Int)](), count: timetable.stations.count)
+        for (tripIndex, trip) in timetable.trips.enumerated() {
+            for stopIndex in trip.stops.indices.dropLast() {
+                let station = trip.stops[stopIndex].station
+                if byStation.indices.contains(station) {
+                    byStation[station].append((tripIndex, stopIndex))
+                }
+            }
+        }
+        callsByStation = byStation
+        let builtSchedules = timetable.trips.map(Self.times)
+        schedules = builtSchedules
+        tripWindows = zip(timetable.trips, builtSchedules).map { trip, schedule in
+            guard let first = trip.stops.first, let last = trip.stops.last else { return (0, 0) }
+            return (Double(first.departure), max(Double(last.arrival), schedule.arrivals.last ?? 0))
+        }
     }
 
     public func schedule(of trip: Int) -> (arrivals: [Double], departures: [Double]) {
@@ -52,17 +82,40 @@ public struct MotionEngine: Sendable {
     }
 
     public func trains(at date: Date) -> [TrainState] {
-        timetable.runningTrips(at: date, until: { schedules[$0].arrivals.last ?? 0 }, days: day).compactMap(state)
+        let (yesterday, today) = days.todayAndYesterday(at: date, in: timetable)
+        var states: [TrainState] = []
+        for serviceDay in [yesterday, today] {
+            let seconds = date.timeIntervalSince(serviceDay.zero)
+            for index in serviceDay.trips {
+                let window = tripWindows[index]
+                if seconds >= window.start, seconds < window.end,
+                    let train = state(of: RunningTrip(trip: index, day: serviceDay.date, seconds: seconds))
+                {
+                    states.append(train)
+                }
+            }
+        }
+        return states
     }
 
     func day(_ date: ServiceDate) -> ServiceDay {
         days.day(date, in: timetable)
     }
 
+    func todayAndYesterday(at date: Date) -> (yesterday: ServiceDay, today: ServiceDay) {
+        days.todayAndYesterday(at: date, in: timetable)
+    }
+
+    func today(at date: Date) -> ServiceDay {
+        days.today(at: date, in: timetable)
+    }
+
     /// The train with this ID at a moment, so that a chosen train stays chosen as it moves.
     /// Nil once it arrives.
     public func train(_ id: TrainState.ID, at date: Date) -> TrainState? {
-        let train = state(of: RunningTrip(trip: id.trip, day: id.day, seconds: date.timeIntervalSince(id.day.timetableZero)))
+        guard timetable.trips.indices.contains(id.trip) else { return nil }
+        let zero = day(id.day).zero
+        let train = state(of: RunningTrip(trip: id.trip, day: id.day, seconds: date.timeIntervalSince(zero)))
         return train?.phase == .arrived ? nil : train
     }
 

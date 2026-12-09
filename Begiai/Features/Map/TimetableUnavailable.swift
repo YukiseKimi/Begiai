@@ -14,6 +14,7 @@ struct TimetableUnavailable: View {
             }
         case .failed:
             ContentUnavailableView(.mapLoadFailed, systemImage: "tram", description: Text(.mapLoadFailedDetail))
+                .accessibilityIdentifier(A11yID.Timetable.failed)
         case .ready:
             EmptyView()
         }

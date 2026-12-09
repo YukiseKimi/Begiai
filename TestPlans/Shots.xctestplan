@@ -1,0 +1,19 @@
+{
+  "configurations" : [
+    { "id" : "A4B7F1E2-3C8D-4A9E-8F1B-2E5C6D7A8B9C", "name" : "Default", "options" : { } }
+  ],
+  "defaultOptions" : {
+    "systemAttachmentLifetime" : "keepAlways",
+    "uiTestingScreenshotsLifetime" : "deleteOnSuccess"
+  },
+  "testTargets" : [
+    {
+      "selectedTests" : [
+        "StoreShotsJourney",
+        "LiveActivityShots"
+      ],
+      "target" : { "containerPath" : "container:Begiai.xcodeproj", "identifier" : "5028A72230AC935200E1E62B", "name" : "BegiaiUITests" }
+    }
+  ],
+  "version" : 1
+}

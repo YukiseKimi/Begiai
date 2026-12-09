@@ -95,6 +95,9 @@ final class LineDiagramJourney: JourneyCase {
 
     @MainActor
     func testATapOutsideTheSheetClosesIt() throws {
+        try XCTSkipIf(
+            JourneyApp.knownWideScreen == true,
+            "Duo: a station opens in a column, not a sheet; DuoJourney checks that a tap on the diagram closes the column")
         let journey = JourneyApp()
         journey.launch(.map)
         try XCTSkipIf(

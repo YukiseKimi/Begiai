@@ -14,6 +14,8 @@ struct NoticesLink: View {
             } icon: {
                 Image(systemName: "arrow.up.right.square")
             }
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
         }
         .font(font)
         .speaksAsLink()

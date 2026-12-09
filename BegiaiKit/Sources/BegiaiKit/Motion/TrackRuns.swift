@@ -41,46 +41,31 @@ private struct TrackRunBuilder {
         var length: Double { hypot(end.x - start.x, end.y - start.y) }
     }
 
-    /// Items filed by square cells over the box of all pieces.
+    /// Sparse spatial hash of 500 m cells, avoiding dense empty-cell allocation across Lithuania.
     private struct Grid {
         private let size = 500.0
-        private let minimum: Point
-        private let columns: Int
-        private let rows: Int
-        private var cells: [[Int]]
-
-        init(around pieces: [Piece], margin: Double) {
-            var low = pieces.first?.start ?? Point(x: 0, y: 0)
-            var high = low
-            for piece in pieces {
-                low = Point(x: min(low.x, piece.end.x), y: min(low.y, piece.end.y))
-                high = Point(x: max(high.x, piece.end.x), y: max(high.y, piece.end.y))
-            }
-            minimum = Point(x: low.x - margin, y: low.y - margin)
-            columns = Int(((high.x + margin - minimum.x) / size).rounded(.down)) + 1
-            rows = Int(((high.y + margin - minimum.y) / size).rounded(.down)) + 1
-            cells = Array(repeating: [], count: columns * rows)
-        }
+        private var cells: [Int64: [Int]] = [:]
 
         /// The items filed under the point's cell.
         func items(at point: Point) -> [Int] {
-            cells[column(point.x) * rows + row(point.y)]
+            cells[key(column(point.x), row(point.y))] ?? []
         }
 
         /// Files an item under each cell within `reach` of the box from `a` to `b`, so that a
         /// point's cell holds every item within `reach` of it.
         mutating func insert(_ item: Int, near a: Point, _ b: Point, within reach: Double) {
             let (columns, rows) = span(near: a, b, within: reach)
-            for column in columns {
-                for row in rows { cells[column * self.rows + row].append(item) }
+            for col in columns {
+                for r in rows { cells[key(col, r), default: []].append(item) }
             }
         }
 
         func forEachItem(near a: Point, _ b: Point, within reach: Double, _ body: (Int) -> Void) {
             let (columns, rows) = span(near: a, b, within: reach)
-            for column in columns {
-                for row in rows {
-                    for item in cells[column * self.rows + row] { body(item) }
+            for col in columns {
+                for r in rows {
+                    guard let bucket = cells[key(col, r)] else { continue }
+                    for item in bucket { body(item) }
                 }
             }
         }
@@ -93,8 +78,12 @@ private struct TrackRunBuilder {
             )
         }
 
-        private func column(_ x: Double) -> Int { min(columns - 1, max(0, Int(((x - minimum.x) / size).rounded(.down)))) }
-        private func row(_ y: Double) -> Int { min(rows - 1, max(0, Int(((y - minimum.y) / size).rounded(.down)))) }
+        private func column(_ x: Double) -> Int { Int((x / size).rounded(.down)) }
+        private func row(_ y: Double) -> Int { Int((y / size).rounded(.down)) }
+
+        private func key(_ col: Int, _ r: Int) -> Int64 {
+            (Int64(Int32(clamping: col)) << 32) | Int64(UInt32(bitPattern: Int32(clamping: r)))
+        }
     }
 
     private let step = 50.0
@@ -102,6 +91,7 @@ private struct TrackRunBuilder {
     /// past `reach`, and lines that change for less than this are the blur of a junction.
     private let shortest = 200.0
     private let reach: Double
+    private let reachSquared: Double
     private static let latitudeScale = 110_540.0
     private let longitudeScale: Double
     /// The lines of each distinct shape, longest first, its points and the range of its pieces.
@@ -110,19 +100,36 @@ private struct TrackRunBuilder {
 
     init(timetable: Timetable, reach: Double) {
         self.reach = reach
-        let latitudes = timetable.shapes.flatMap { $0.points.map(\.coordinate.latitude) }
-        let middleLatitude = ((latitudes.min() ?? 55) + (latitudes.max() ?? 55)) / 2
+        self.reachSquared = reach * reach
+        var minLat = Double.infinity
+        var maxLat = -Double.infinity
+        for shape in timetable.shapes {
+            for point in shape.points {
+                let lat = point.coordinate.latitude
+                if lat < minLat { minLat = lat }
+                if lat > maxLat { maxLat = lat }
+            }
+        }
+        let middleLatitude = minLat.isFinite ? (minLat + maxLat) / 2 : 55
         let longitudeScale = 111_320 * cos(middleLatitude * .pi / 180)
         self.longitudeScale = longitudeScale
 
         // Shapes with the same points, either way round, are one rail.
         var lines: [Int: Set<Int>] = [:]
         var distinct: [[Coordinate]: Int] = [:]
+        var canonical: [Int: Int] = [:]
         for trip in timetable.trips.sorted(by: { $0.shape < $1.shape })
         where timetable.shapes.indices.contains(trip.shape) {
-            let points = timetable.shapes[trip.shape].points.map(\.coordinate)
-            let shape = distinct[points] ?? distinct[points.reversed()] ?? trip.shape
-            distinct[points] = shape
+            let shape: Int
+            if let existing = canonical[trip.shape] {
+                shape = existing
+            } else {
+                let points = timetable.shapes[trip.shape].points.map(\.coordinate)
+                let found = distinct[points] ?? distinct[points.reversed()] ?? trip.shape
+                distinct[points] = found
+                canonical[trip.shape] = found
+                shape = found
+            }
             lines[shape, default: []].insert(trip.line)
         }
         let order = lines.keys.sorted { (timetable.shapes[$0].length, $1) > (timetable.shapes[$1].length, $0) }
@@ -152,12 +159,12 @@ private struct TrackRunBuilder {
 
     func runs() -> [TrackRun] {
         // Which pieces to draw: each shape's stretches that no longer shape has drawn yet.
-        var kept = Grid(around: pieces, margin: reach)
+        var kept = Grid()
         var stretches: [(shape: Int, own: Range<Int>)] = []
         for (number, shape) in shapes.enumerated() {
             var new = shape.pieces.map { index in
                 let middle = pieces[index].middle
-                return !kept.items(at: middle).contains { distance(from: middle, to: pieces[$0]) <= reach }
+                return !kept.items(at: middle).contains { distanceSquared(from: middle, to: pieces[$0]) <= reachSquared }
             }
             for stretch in Self.stretches(of: new) where isShortGap(stretch, of: new.count, offset: shape.pieces.lowerBound) {
                 new.replaceSubrange(stretch, with: repeatElement(false, count: stretch.count))
@@ -170,7 +177,7 @@ private struct TrackRunBuilder {
         }
 
         // Which shapes pass within reach of the middle of each drawn piece.
-        var middles = Grid(around: pieces, margin: reach)
+        var middles = Grid()
         for stretch in stretches {
             for index in stretch.own { middles.insert(index, near: pieces[index].middle, pieces[index].middle, within: 0) }
         }
@@ -179,7 +186,7 @@ private struct TrackRunBuilder {
             for (start, end) in zip(shape.points, shape.points.dropFirst()) {
                 let segment = Piece(start: start, end: end, endsAtShapePoint: true)
                 middles.forEachItem(near: start, end, within: reach) { drawn in
-                    if shapesNear[drawn].last != number, distance(from: pieces[drawn].middle, to: segment) <= reach {
+                    if shapesNear[drawn].last != number, distanceSquared(from: pieces[drawn].middle, to: segment) <= reachSquared {
                         shapesNear[drawn].append(number)
                     }
                 }
@@ -188,7 +195,22 @@ private struct TrackRunBuilder {
 
         var runs: [TrackRun] = []
         for (shape, own) in stretches {
-            var lines = smoothed(own.map { Set(shapesNear[$0].flatMap { shapes[$0].lines }).sorted() }, along: own)
+            var rawLines: [[Int]] = []
+            rawLines.reserveCapacity(own.count)
+            var previousShapes: [Int]?
+            var previousLines: [Int] = []
+            for index in own {
+                let near = shapesNear[index]
+                if near == previousShapes {
+                    rawLines.append(previousLines)
+                } else {
+                    let computed = Set(near.flatMap { shapes[$0].lines }).sorted()
+                    previousShapes = near
+                    previousLines = computed
+                    rawLines.append(computed)
+                }
+            }
+            var lines = smoothed(rawLines, along: own)
             // Reach back and on to the rail already drawn, so that a branch meets it.
             var drawn = own
             if own.lowerBound > shapes[shape].pieces.lowerBound {
@@ -215,7 +237,7 @@ private struct TrackRunBuilder {
     }
 
     /// Gives a stretch of the same lines shorter than `shortest` the lines of its longer
-    /// neighbour.
+    /// neighbour, read from the unmutated snapshot so adjacent short spans stay order-independent.
     private func smoothed(_ lines: [[Int]], along range: Range<Int>) -> [[Int]] {
         var spans: [Range<Int>] = []
         var start = 0
@@ -230,7 +252,7 @@ private struct TrackRunBuilder {
             let before = number > 0 ? lengths[number - 1] : -1
             let after = number < spans.count - 1 ? lengths[number + 1] : -1
             let neighbour = before >= after ? spans[number - 1] : spans[number + 1]
-            result.replaceSubrange(span, with: repeatElement(result[neighbour.lowerBound], count: span.count))
+            result.replaceSubrange(span, with: repeatElement(lines[neighbour.lowerBound], count: span.count))
         }
         return result
     }
@@ -268,11 +290,13 @@ private struct TrackRunBuilder {
         Coordinate(latitude: point.y / Self.latitudeScale, longitude: point.x / longitudeScale)
     }
 
-    private func distance(from point: Point, to piece: Piece) -> Double {
+    private func distanceSquared(from point: Point, to piece: Piece) -> Double {
         let dx = piece.end.x - piece.start.x
         let dy = piece.end.y - piece.start.y
         let squared = dx * dx + dy * dy
         let t = squared == 0 ? 0 : max(0, min(1, ((point.x - piece.start.x) * dx + (point.y - piece.start.y) * dy) / squared))
-        return hypot(point.x - piece.start.x - t * dx, point.y - piece.start.y - t * dy)
+        let rx = point.x - piece.start.x - t * dx
+        let ry = point.y - piece.start.y - t * dy
+        return rx * rx + ry * ry
     }
 }

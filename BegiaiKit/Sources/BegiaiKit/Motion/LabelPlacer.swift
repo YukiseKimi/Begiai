@@ -38,14 +38,23 @@ public enum LabelPlacer {
     /// The side of each label, in order: a label earlier in the list gets the first pick.
     public static func place(_ labels: [Label], gaps: Gaps, obstacles: [CGRect]) -> [Side?] {
         var taken = obstacles
+        taken.reserveCapacity(obstacles.count + labels.count)
         return labels.map { label in
-            let order = (label.preferred.map { [$0] } ?? []) + Side.allCases
-            let side = order.first { side in
-                let frame = frame(of: label.size, on: side, of: label.centre, gaps: gaps)
-                return !taken.contains { $0.intersects(frame) }
+            if let preferred = label.preferred {
+                let candidate = frame(of: label.size, on: preferred, of: label.centre, gaps: gaps)
+                if !taken.contains(where: { $0.intersects(candidate) }) {
+                    taken.append(candidate)
+                    return preferred
+                }
             }
-            if let side { taken.append(frame(of: label.size, on: side, of: label.centre, gaps: gaps)) }
-            return side
+            for side in Side.allCases where side != label.preferred {
+                let candidate = frame(of: label.size, on: side, of: label.centre, gaps: gaps)
+                if !taken.contains(where: { $0.intersects(candidate) }) {
+                    taken.append(candidate)
+                    return side
+                }
+            }
+            return nil
         }
     }
 

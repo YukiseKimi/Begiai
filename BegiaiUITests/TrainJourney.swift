@@ -17,6 +17,7 @@ final class TrainJourney: JourneyCase {
 
     @MainActor
     func testATapOnATrainsLabelOpensTheTrain() {
+        cleansUpLiveActivities = true
         let journey = JourneyApp()
         journey.launch(.map)
         let map = MapScreen(journey: journey)
@@ -25,9 +26,11 @@ final class TrainJourney: JourneyCase {
         let destination = map.openFirstTrain()
         // Follow zooms the map in to the train, where the labels show.
         train.follow()
+        map.expectTrainFollowed(to: destination)
         train.back()
         map.tapLabel(ofTrainTo: destination)
         train.expectTrain(to: destination)
+        train.unfollow()
     }
 
     @MainActor
@@ -52,61 +55,37 @@ final class TrainJourney: JourneyCase {
         BoardScreen(journey: journey).expectBoard(of: station)
     }
 
+    /// Drag keeps the page open; a shaky tap or double-tap closes the page once without lowering
+    /// the panel; a second tap on an empty map lowers the panel on narrow screens.
     @MainActor
-    func testATapOnTheMapClosesThePageThenLowersThePanel() throws {
+    func testMapTapsAndDragsManageTheOpenPage() {
         let journey = JourneyApp()
         journey.launch(.map)
         let map = MapScreen(journey: journey)
-        try XCTSkipIf(map.hasColumn(), "Duo: the column cannot be lowered; DuoJourney checks that a tap on the map closes the page")
+        let train = TrainScreen(journey: journey)
 
+        // A drag keeps the open page in place.
         let destination = map.openFirstTrain()
-        TrainScreen(journey: journey).expectTrain(to: destination)
-        map.tapOutsideThePanel()
-        map.expectNoPage()
-        map.expectPanel("Half")
-        map.tapOutsideThePanel()
-        map.expectPanel("Small")
-    }
-
-    /// A rider on a moving train drags the map to look around: the train's page stays open.
-    @MainActor
-    func testADragOnTheMapKeepsThePageOpen() {
-        let journey = JourneyApp()
-        journey.launch(.map)
-        let map = MapScreen(journey: journey)
-
-        let destination = map.openFirstTrain()
-        TrainScreen(journey: journey).expectTrain(to: destination)
+        train.expectTrain(to: destination)
         map.dragOutsideThePanel()
-        TrainScreen(journey: journey).expectTrain(to: destination)
-    }
+        train.expectTrain(to: destination)
 
-    /// On a moving train the finger slides a little as it taps: the tap still closes the page.
-    @MainActor
-    func testAShakyTapOnTheMapClosesThePage() {
-        let journey = JourneyApp()
-        journey.launch(.map)
-        let map = MapScreen(journey: journey)
-
-        let destination = map.openFirstTrain()
-        TrainScreen(journey: journey).expectTrain(to: destination)
+        // A shaky tap (5 pt slide) still closes the page.
         map.shakyTapOutsideThePanel()
         map.expectNoPage()
-    }
 
-    /// A double-tap zooms the map. Its first tap closes the page; its second does not count
-    /// again, so the panel stays at its height.
-    @MainActor
-    func testADoubleTapOnTheMapClosesThePageOnce() {
-        let journey = JourneyApp()
-        journey.launch(.map)
-        let map = MapScreen(journey: journey)
-
-        let destination = map.openFirstTrain()
-        TrainScreen(journey: journey).expectTrain(to: destination)
+        // A double-tap closes the page once without also lowering the panel.
+        let second = map.openFirstTrain()
+        train.expectTrain(to: second)
         map.doubleTapOutsideThePanel()
         map.expectNoPage()
         map.expectPanel("Half")
+
+        // On a narrow screen, another tap on the empty map lowers the panel to Small.
+        if !map.hasColumn() {
+            map.tapOutsideThePanel()
+            map.expectPanel("Small")
+        }
     }
 
     /// With no page open, a double-tap zooms the map, and its taps do not lower the panel:
@@ -120,9 +99,11 @@ final class TrainJourney: JourneyCase {
         map.expectPanel("Half")
         let before = map.trainsInSight()
         map.doubleTapOutsideThePanel()
-        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "the zoom")], timeout: 1.5)
+        let zoomed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in map.trainsInSight() < before }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [zoomed], timeout: 5), .completed,
+            "Map: \(map.trainsInSight()) trains show after a double-tap, \(before) before: it did not zoom")
         map.expectPanel("Half")
-        let after = map.trainsInSight()
-        XCTAssertLessThan(after, before, "Map: \(after) trains show after a double-tap, \(before) before: it did not zoom")
     }
 }

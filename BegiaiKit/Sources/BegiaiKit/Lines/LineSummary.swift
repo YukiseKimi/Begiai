@@ -21,7 +21,7 @@ extension MotionEngine {
         let lines = timetable.lines
         var now = Array(repeating: 0, count: lines.count)
         for train in trains where now.indices.contains(timetable.trips[train.trip].line) { now[timetable.trips[train.trip].line] += 1 }
-        let today = day(ServiceDate(date)).tripsPerLine
+        let today = today(at: date).tripsPerLine
         return lines.indices
             .map {
                 LineSummary(id: $0, name: lines[$0].name, international: lines[$0].international, trainsNow: now[$0], tripsToday: today[$0])

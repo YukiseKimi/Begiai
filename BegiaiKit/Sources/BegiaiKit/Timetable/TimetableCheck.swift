@@ -45,7 +45,8 @@ extension Timetable {
             throw .outOfRange("the ends of line \(index)")
         }
         for trip in trips {
-            guard lines.indices.contains(trip.line), shapes.indices.contains(trip.shape), services.indices.contains(trip.service)
+            guard lines.indices.contains(trip.line), shapes.indices.contains(trip.shape),
+                shapes[trip.shape].points.count >= 2, services.indices.contains(trip.service)
             else { throw .outOfRange("trip \(trip.id)") }
             guard trip.stops.count >= 2, trip.stops.allSatisfy({ stations.indices.contains($0.station) })
             else { throw .outOfRange("the stops of trip \(trip.id)") }

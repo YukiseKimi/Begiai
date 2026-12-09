@@ -148,6 +148,27 @@ struct FollowedTrainTests {
         #expect(train.nextChange(after: Trains.at(9, 22)) == nil)
     }
 
+    @Test func nextChangeReturnsNilOnceArrivedEvenWhenLastStopDepartureIsLater() {
+        // Real GTFS trips sometimes list a later departure than arrival on the terminal stop,
+        // and an earlier arrival than departure on the origin stop.
+        let dwellEnds = FollowedTrain(
+            trip: "dwell-ends", day: 20_261_117, line: "Vilnius – Kaunas", colour: 1,
+            stops: [
+                .init(name: "Vilnius", arrival: Trains.at(7, 55), departure: Trains.at(8, 0)),
+                .init(name: "Kaišiadorys", arrival: Trains.at(8, 48), departure: Trains.at(8, 50)),
+                .init(name: "Kaunas", arrival: Trains.at(9, 22), departure: Trains.at(9, 25)),
+            ])
+        // Before departure, skips stops[0].arrival (7:55) and wakes at stops[0].departure (8:00).
+        #expect(dwellEnds.nextChange(after: Trains.at(7, 50)) == Trains.at(8, 0))
+        // At and after last arrival (9:22), returns nil rather than waking at 9:25.
+        #expect(dwellEnds.hasArrived(at: Trains.at(9, 22)))
+        #expect(dwellEnds.nextChange(after: Trains.at(9, 22)) == nil)
+        #expect(dwellEnds.nextChange(after: Trains.at(9, 23)) == nil)
+        #expect(FollowedTrain.stopFractions(of: []).isEmpty)
+        #expect(dwellEnds.isSameTrain(as: dwellEnds.shifted(by: 120)))
+        #expect(FollowReview(activities: [], at: Trains.at(8, 0)) == FollowReview(activities: [], at: Trains.at(9, 0)))
+    }
+
     @Test func theNewestRunningActivityIsKeptAndTheRestEnd() throws {
         let arrived = Trains.vilniusKaunas
         let older = try Trains.overMidnight()

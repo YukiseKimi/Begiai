@@ -23,7 +23,7 @@ final class TrainsModel {
     }
 
     /// The frame intervals the map can use, shortest first.
-    private static let frames: [Duration] = [30, 15, 10, 5, 2, 1].map { (perSecond: Double) in .seconds(1 / perSecond) }
+    private static let frames = TrainsPacing.frames
 
     // Read through `moving(for:)` and `settled(for:)`, so no view pairs these trains with a
     // timetable they did not come from.
@@ -40,25 +40,16 @@ final class TrainsModel {
     private(set) var now: Date?
     private(set) var cityZoom = false
     private(set) var trainInSight = false
+    private(set) var standingStations: Set<Int> = []
     private(set) var region: MKCoordinateRegion?
     /// The longest frame at which a train in sight moves no more than half a point each frame.
     private(set) var frame = Duration.seconds(1)
 
     func look(at region: MKCoordinateRegion, distance: Double) {
-        // An Observable property does not tell its views of an equal assignment.
-        cityZoom = distance < 80_000
+        cityZoom = TrainsPacing.isCityZoom(distance: distance)
         self.region = region
-        frame = Self.frame(for: region)
+        frame = TrainsPacing.frame(longitudeDelta: region.span.longitudeDelta, centerLatitude: region.center.latitude)
         lookForTrains()
-    }
-
-    /// A train at 160 km/h, on a map about 400 points wide, moves this many points each second.
-    /// The frame is the longest that keeps each step at or below half a point.
-    private static func frame(for region: MKCoordinateRegion) -> Duration {
-        let metresWide = region.span.longitudeDelta * 111_320 * cos(region.center.latitude * .pi / 180)
-        let pointsPerSecond = (160 / 3.6) / (metresWide / 400)
-        let longest = Duration.seconds(min(0.5 / pointsPerSecond, 1))
-        return frames.last { $0 <= longest } ?? frames[0]
     }
 
     /// The trains of this frame, from the timetable of `revision`: none until the trains of a
@@ -108,6 +99,8 @@ final class TrainsModel {
             self.revision = revision
             settled = moving
             now = date
+            let latestStanding = Set(moving.compactMap { engine.standingStation(of: $0) })
+            if latestStanding != standingStations { standingStations = latestStanding }
             lookForTrains()
         }
     }
@@ -120,7 +113,9 @@ final class TrainsModel {
 extension MKCoordinateRegion {
     /// True when the coordinate is in this region or within half a span beyond each edge.
     func holds(_ coordinate: Coordinate) -> Bool {
-        abs(coordinate.latitude - center.latitude) < span.latitudeDelta
-            && abs(coordinate.longitude - center.longitude) < span.longitudeDelta
+        TrainsPacing.regionHolds(
+            centerLatitude: center.latitude, centerLongitude: center.longitude,
+            latitudeDelta: span.latitudeDelta, longitudeDelta: span.longitudeDelta,
+            coordinate: coordinate)
     }
 }

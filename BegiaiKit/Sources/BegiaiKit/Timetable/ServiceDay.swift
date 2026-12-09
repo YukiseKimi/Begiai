@@ -49,11 +49,16 @@ struct RunningTrip: Equatable, Sendable {
 
 extension Service {
     public func runs(on day: ServiceDate) -> Bool {
-        let number = day.number
+        runs(on: day.number, weekdayIndex: day.weekdayIndex)
+    }
+
+    func runs(on number: Int, weekdayIndex: Int) -> Bool {
         if removed.contains(number) { return false }
         if added.contains(number) { return true }
         guard start <= number, number <= end else { return false }
-        return Array(weekdays).dropFirst(day.weekdayIndex).first == "1"
+        let utf8 = weekdays.utf8
+        guard weekdayIndex >= 0, weekdayIndex < utf8.count else { return false }
+        return utf8[utf8.index(utf8.startIndex, offsetBy: weekdayIndex)] == UInt8(ascii: "1")
     }
 }
 
@@ -65,26 +70,36 @@ private struct DuplicateKey: Hashable {
 
 extension Timetable {
     public func trips(on day: ServiceDate) -> [Int] {
+        let number = day.number
+        let weekday = day.weekdayIndex
+        let activeServices = services.map { $0.runs(on: number, weekdayIndex: weekday) }
         var seen: Set<DuplicateKey> = []
         return trips.indices.filter { index in
             let trip = trips[index]
-            guard trip.stops.count >= 2, services[trip.service].runs(on: day) else { return false }
+            guard trip.stops.count >= 2, activeServices.indices.contains(trip.service), activeServices[trip.service]
+            else { return false }
             return seen.insert(DuplicateKey(code: trip.code, station: trip.stops[0].station, departure: trip.stops[0].departure)).inserted
         }
     }
 
     func runningTrips(at date: Date, until end: (Int) -> Double, days: (ServiceDate) -> ServiceDay) -> [RunningTrip] {
         let today = ServiceDate(date)
-        return [today.adding(days: -1), today].flatMap { service in
-            let day = days(service)
+        return runningTrips(at: date, yesterday: days(today.adding(days: -1)), today: days(today), until: end)
+    }
+
+    func runningTrips(at date: Date, yesterday: ServiceDay, today: ServiceDay, until end: (Int) -> Double) -> [RunningTrip] {
+        var result: [RunningTrip] = []
+        for day in [yesterday, today] {
             let seconds = date.timeIntervalSince(day.zero)
-            return day.trips.compactMap { index -> RunningTrip? in
+            for index in day.trips {
                 let stops = trips[index].stops
-                guard seconds >= Double(stops[0].departure),
+                if seconds >= Double(stops[0].departure),
                     seconds < max(Double(stops[stops.count - 1].arrival), end(index))
-                else { return nil }
-                return RunningTrip(trip: index, day: day.date, seconds: seconds)
+                {
+                    result.append(RunningTrip(trip: index, day: day.date, seconds: seconds))
+                }
             }
         }
+        return result
     }
 }

@@ -16,11 +16,15 @@ done
 work="$HOME/Library/Caches/Begiai/gtfs"
 mkdir -p "$work"
 if [[ $download == yes ]]; then
-  curl -fsS -L -o "$work/gtfs_all.zip" https://www.visimarsrutai.lt/gtfs/gtfs_all.zip
+  tmp_zip="$work/gtfs_all.zip.$$"
+  trap 'rm -f "${tmp_zip:-}"' EXIT
+  curl -fsS -L --connect-timeout 30 --max-time 300 --retry 2 -o "$tmp_zip" https://www.visimarsrutai.lt/gtfs/gtfs_all.zip
+  mv "$tmp_zip" "$work/gtfs_all.zip"
 fi
 rm -rf "$work/feed" && mkdir "$work/feed"
 unzip -q -o "$work/gtfs_all.zip" "*.txt" -d "$work/feed"
 date=$(unzip -Z -T "$work/gtfs_all.zip" routes.txt | awk '{print substr($(NF-1),1,8)}')
+[[ $date =~ ^[0-9]{8}$ ]] || { echo "BUNDLE FAILED invalid feed date '$date' from routes.txt" >&2; exit 1; }
 if [[ -n $site ]]; then
   mkdir -p "$site"
   set -- "$site/timetable.json" --manifest "$site/manifest.json"

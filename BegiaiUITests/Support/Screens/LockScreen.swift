@@ -34,12 +34,19 @@ struct LockScreen {
         let title = journey.wait(for: titles.firstMatch, "the Live Activity", on: "Lock Screen", file: file, line: line)
         XCTAssertEqual(titles.count, 1, "Lock Screen: \(titles.count) Live Activities of the app show", file: file, line: line)
         XCTAssertEqual(title.label, route, "Lock Screen: the Live Activity is of another train", file: file, line: line)
-        let next = springboard.descendants(matching: .any).matching(identifier: A11yID.LiveActivity.next).firstMatch
+        let next = journey.wait(
+            for: springboard.descendants(matching: .any).matching(identifier: A11yID.LiveActivity.next).firstMatch,
+            "the next stop", on: "Lock Screen", file: file, line: line)
         XCTAssertTrue(
             next.label.contains(place), "Lock Screen: the Live Activity reads \(next.label), not \(place)", file: file, line: line)
-        let bar = springboard.descendants(matching: .any).matching(identifier: A11yID.LiveActivity.bar).firstMatch
+        let bar = journey.wait(
+            for: springboard.descendants(matching: .any).matching(identifier: A11yID.LiveActivity.bar).firstMatch,
+            "the journey bar", on: "Lock Screen", file: file, line: line)
         XCTAssertTrue(
             bar.label.hasSuffix("stops passed"), "Lock Screen: the journey bar reads \(bar.label)", file: file, line: line)
+        journey.wait(
+            for: springboard.descendants(matching: .any).matching(identifier: A11yID.LiveActivity.end).firstMatch,
+            "the end stop and time", on: "Lock Screen", file: file, line: line)
     }
 
     /// The compact Dynamic Island's trailing side reads, for VoiceOver, the train's last stop and
@@ -53,7 +60,7 @@ struct LockScreen {
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "jindo-container-view")).firstMatch
         journey.wait(for: island, "the Dynamic Island", on: "Home Screen", file: file, line: line)
         let next = springboard.descendants(matching: .any).matching(identifier: A11yID.LiveActivity.compactNext).firstMatch
-        guard next.waitForExistence(timeout: 5) else { return }
+        journey.wait(for: next, "the compact next-stop time", on: "Dynamic Island", timeout: 5, file: file, line: line)
         let end = journey.wait(
             for: springboard.descendants(matching: .any).matching(identifier: A11yID.LiveActivity.compactEnd).firstMatch,
             "the last stop and the minutes left", on: "Dynamic Island", file: file, line: line)
@@ -80,10 +87,14 @@ struct LockScreen {
             file: file, line: line)
     }
 
-    /// Ends every Live Activity of the app: a sealed launch with --reset does, then the app quits.
+    /// Ends every Live Activity of the app: a sealed launch with --reset does, then waits briefly
+    /// for ActivityKit to clear before quitting.
     static func endActivities() {
         let journey = JourneyApp()
         journey.launch(.map)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let titles = springboard.descendants(matching: .any).matching(identifier: A11yID.LiveActivity.title)
+        _ = titles.firstMatch.waitForNonExistence(timeout: 3)
         journey.app.terminate()
     }
 

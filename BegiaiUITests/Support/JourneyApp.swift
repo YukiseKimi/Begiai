@@ -42,28 +42,39 @@ struct JourneyApp {
         var arguments: [String] { self == .welcome ? ["--welcome"] : [] }
     }
 
+    /// Cached wide-screen detection via SpringBoard's already-running window before launching the
+    /// app, so narrow-only or Duo-only journeys skip without paying a cold launch.
+    static let knownWideScreen: Bool? = {
+        let size = XCUIApplication(bundleIdentifier: "com.apple.springboard").windows.firstMatch.frame.size
+        guard size.width > 0, size.height > 0 else { return nil }
+        return min(size.width, size.height) >= 600
+    }()
+
     /// `largeText` starts the app at the largest accessibility text size, whatever the simulator's setting.
     /// `speed` runs the clock that many times faster than real time, for a recording.
     func launch(
         _ opening: Opening = .map, at now: String = sealedNow, largeText: Bool = false, speed: Int? = nil,
+        timetable: String? = nil, extraArguments: [String] = [],
         file: StaticString = #filePath, line: UInt = #line
     ) {
         clock.now = now
         let text = largeText ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
         let fast = speed.map { ["--speed", String($0)] } ?? []
-        start(opening, now: now, arguments: ["--reset"] + opening.arguments + text + fast, file: file, line: line)
+        start(
+            opening, now: now, timetable: timetable ?? Self.frozenTimetable,
+            arguments: ["--reset"] + opening.arguments + text + fast + extraArguments, file: file, line: line)
     }
 
     /// Starts the app again with its stars and settings. `welcome` asks for the welcome
     /// sheet, which shows only if the user never closed it.
     func relaunch(_ opening: Opening = .map, welcome: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         app.terminate()
-        start(opening, now: clock.now, arguments: welcome ? ["--welcome"] : [], file: file, line: line)
+        start(opening, now: clock.now, timetable: Self.frozenTimetable, arguments: welcome ? ["--welcome"] : [], file: file, line: line)
     }
 
-    private func start(_ opening: Opening, now: String, arguments: [String], file: StaticString, line: UInt) {
+    private func start(_ opening: Opening, now: String, timetable: String, arguments: [String], file: StaticString, line: UInt) {
         FailureScreens.watch()
-        app.launchArguments = ["--sealed", "--now", now, "--timetable", Self.frozenTimetable] + language + arguments
+        app.launchArguments = ["--sealed", "--now", now, "--timetable", timetable] + language + arguments
         app.launch()
         wait(for: element(opening.page), "the opening's page", on: "Launch", timeout: 15, file: file, line: line)
     }
@@ -87,8 +98,25 @@ struct JourneyApp {
     /// tab bar, such as on the side of an iPhone Duo's screen, by its title among the buttons.
     func tab(_ place: TabPlace) -> XCUIElement {
         let bar = app.tabBars.buttons
-        guard !bar.firstMatch.waitForExistence(timeout: 3) else { return bar.element(boundBy: place.rawValue) }
-        return app.buttons.matching(NSPredicate(format: "label == %@", place.title)).firstMatch
+        if bar.firstMatch.exists { return bar.element(boundBy: place.rawValue) }
+        let side = app.buttons.matching(NSPredicate(format: "label == %@", place.title)).firstMatch
+        if side.exists { return side }
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in bar.firstMatch.exists || side.exists }, object: nil)
+        _ = XCTWaiter.wait(for: [ready], timeout: 3)
+        return bar.firstMatch.exists ? bar.element(boundBy: place.rawValue) : side
+    }
+
+    /// Single-IPC snapshot read of all descendants whose identifier is in `identifiers`.
+    func snapshotElements(identifiers: Set<String>) -> [XCUIElementSnapshot] {
+        guard let root = try? app.snapshot() else { return [] }
+        var found: [XCUIElementSnapshot] = []
+        var stack: [XCUIElementSnapshot] = [root]
+        while let node = stack.popLast() {
+            if identifiers.contains(node.identifier) { found.append(node) }
+            stack.append(contentsOf: node.children)
+        }
+        return found
     }
 
     /// The app's window. Its frame is the screen as the app lays it out, in the same space as
@@ -111,7 +139,7 @@ struct JourneyApp {
         file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement {
         XCTAssertTrue(
-            element.exists || element.waitForExistence(timeout: timeout),
+            element.waitForExistence(timeout: timeout),
             "\(screen): \(what) never appeared", file: file, line: line)
         return element
     }

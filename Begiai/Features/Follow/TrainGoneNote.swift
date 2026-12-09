@@ -5,6 +5,7 @@ import SwiftUI
 struct TrainGoneNote: View {
     /// True while the note shows: a tap, or a few seconds, clears it.
     @Binding var shown: Bool
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         Button {
@@ -26,6 +27,8 @@ struct TrainGoneNote: View {
         .padding(.horizontal)
         .accessibilityIdentifier(A11yID.Map.trainGone)
         .task {
+            AccessibilityNotification.Announcement(String(localized: .trainGone)).post()
+            guard !voiceOver else { return }
             try? await Task.sleep(for: .seconds(6))
             shown = false
         }

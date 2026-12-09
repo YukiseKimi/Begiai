@@ -32,23 +32,57 @@ extension Array where Element == Coordinate {
     /// so both legs' stripes keep their distance; at a hairpin the move is capped at twice it.
     public func offset(by metres: Double) -> [Coordinate] {
         guard count > 1, metres != 0 else { return self }
+        return offsets(by: [metres])[0]
+    }
+
+    /// Computes multiple parallel offset paths in one pass, reusing per-vertex miter vectors and
+    /// cosines across every stripe on a shared track.
+    public func offsets(by metresList: [Double]) -> [[Coordinate]] {
+        guard count > 1 else { return metresList.map { _ in self } }
+        let vectors = unitOffsetVectors()
+        return metresList.map { metres in
+            guard metres != 0 else { return self }
+            return indices.map { index in
+                let point = self[index]
+                let step = vectors[index]
+                return Coordinate(
+                    latitude: point.latitude + step.latPerMetre * metres,
+                    longitude: point.longitude + step.lonPerMetre * metres)
+            }
+        }
+    }
+
+    private func unitOffsetVectors() -> [(latPerMetre: Double, lonPerMetre: Double)] {
         let metresPerDegreeNorth = 111_320.0
-        /// The unit normal to the left of the leg from `a` to `b`, in metres east and north.
-        func leftNormal(_ a: Coordinate, _ b: Coordinate) -> (east: Double, north: Double)? {
-            let east = (b.longitude - a.longitude) * metresPerDegreeNorth * cos(a.latitude * .pi / 180)
+        let cosines = map { cos($0.latitude * .pi / 180) }
+        let legCount = count - 1
+        var legs: [(east: Double, north: Double)?] = []
+        legs.reserveCapacity(legCount)
+        for index in 0..<legCount {
+            let a = self[index]
+            let b = self[index + 1]
+            let east = (b.longitude - a.longitude) * metresPerDegreeNorth * cosines[index]
             let north = (b.latitude - a.latitude) * metresPerDegreeNorth
             let length = (east * east + north * north).squareRoot()
-            guard length > 0.01 else { return nil }
-            return (-north / length, east / length)
+            legs.append(length > 0.01 ? (-north / length, east / length) : nil)
         }
-        let legs = indices.dropLast().map { leftNormal(self[$0], self[$0 + 1]) }
         // A point between two legs, or at an end, takes the nearest real leg on each side.
-        let before = legs.indices.map { index in legs[...index].last { $0 != nil } ?? nil }
-        let after = legs.indices.map { index in legs[index...].first { $0 != nil } ?? nil }
+        var before = [(east: Double, north: Double)?](repeating: nil, count: legCount)
+        var lastValid: (east: Double, north: Double)?
+        for index in 0..<legCount {
+            if let leg = legs[index] { lastValid = leg }
+            before[index] = lastValid
+        }
+        var after = [(east: Double, north: Double)?](repeating: nil, count: legCount)
+        var nextValid: (east: Double, north: Double)?
+        for index in (0..<legCount).reversed() {
+            if let leg = legs[index] { nextValid = leg }
+            after[index] = nextValid
+        }
         return indices.map { index in
             let incoming = index > 0 ? before[index - 1] ?? after[index - 1] : nil
-            let outgoing = index < legs.count ? after[index] ?? before[index] : nil
-            guard let first = incoming ?? outgoing, let second = outgoing ?? incoming else { return self[index] }
+            let outgoing = index < legCount ? after[index] ?? before[index] : nil
+            guard let first = incoming ?? outgoing, let second = outgoing ?? incoming else { return (0, 0) }
             var east = first.east + second.east
             var north = first.north + second.north
             let length = (east * east + north * north).squareRoot()
@@ -62,11 +96,10 @@ extension Array where Element == Coordinate {
                 (east, north) = (first.north, -first.east)
                 miter = 2
             }
-            let point = self[index]
-            return Coordinate(
-                latitude: point.latitude + north * metres * miter / metresPerDegreeNorth,
-                longitude: point.longitude + east * metres * miter
-                    / (metresPerDegreeNorth * cos(point.latitude * .pi / 180)))
+            return (
+                latPerMetre: north * miter / metresPerDegreeNorth,
+                lonPerMetre: east * miter / (metresPerDegreeNorth * cosines[index])
+            )
         }
     }
 }

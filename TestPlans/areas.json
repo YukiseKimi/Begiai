@@ -29,7 +29,8 @@
         "FreshDataJourney",
         "WelcomeJourney",
         "AboutJourney",
-        "DuoJourney"
+        "DuoJourney",
+        "AccessibilityAndErrorJourney"
       ],
       "devices": [
         "iPhone 17 Pro",

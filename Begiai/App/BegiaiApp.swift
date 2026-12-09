@@ -9,6 +9,7 @@ struct BegiaiApp: App {
     private let stars: ModelContainer
     @State private var store: TimetableStore
     @State private var follower = TrainFollower()
+    @State private var runtime = AppRuntime()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -22,11 +23,18 @@ struct BegiaiApp: App {
                 .environment(\.timeSource, launch.time)
                 .environment(follower)
                 .defaultAppStorage(launch.settings)
-                .task { await TipJar.finishUnfinished() }
-                .task { follower.review(reset: launch.endsActivities) }
+                .task {
+                    guard runtime.claimTransactionListener() else { return }
+                    await TipJar.finishUnfinished()
+                }
+                .task {
+                    guard runtime.claimInitialReview() else { return }
+                    follower.review(reset: launch.endsActivities)
+                }
                 // While the app is on screen, the followed train's activity moves on stop by stop.
                 .task(id: FollowRun(active: scenePhase == .active, train: follower.followed)) {
-                    guard scenePhase == .active else { return }
+                    guard scenePhase == .active, runtime.claimFollowLoop() else { return }
+                    defer { runtime.releaseFollowLoop() }
                     await follower.keepCurrent()
                 }
                 .task {
@@ -54,8 +62,42 @@ struct BegiaiApp: App {
     private func refreshFeed() async {
         guard let feed = launch.feed, let loaded = store.timetable?.feedDate else { return }
         let outcome = await feed.refresh(now: .now, loaded: loaded)
-        Logger.begiai("timetable")
-            .info("The timetable feed: \(String(describing: outcome), privacy: .public)")
+        let log = Logger.begiai("timetable")
+        if case .failed = outcome {
+            log.error("The timetable feed: \(String(describing: outcome), privacy: .public)")
+        } else {
+            log.info("The timetable feed: \(String(describing: outcome), privacy: .public)")
+        }
+    }
+}
+
+/// Ensures process-global background tasks run once even if multiple scenes open (e.g. Split View
+/// on iPhone Duo's inner display).
+private final class AppRuntime {
+    private var startedTransactions = false
+    private var startedReview = false
+    private var runningFollowLoop = false
+
+    func claimTransactionListener() -> Bool {
+        guard !startedTransactions else { return false }
+        startedTransactions = true
+        return true
+    }
+
+    func claimInitialReview() -> Bool {
+        guard !startedReview else { return false }
+        startedReview = true
+        return true
+    }
+
+    func claimFollowLoop() -> Bool {
+        guard !runningFollowLoop else { return false }
+        runningFollowLoop = true
+        return true
+    }
+
+    func releaseFollowLoop() {
+        runningFollowLoop = false
     }
 }
 

@@ -18,7 +18,10 @@ struct RootView: View {
     @State private var mapFollowing: TrainState.ID?
     /// The train the map follows at the zoom it has, not in close: one opened from the Line Diagram.
     @State private var mapKeepsZoomFor: TrainState.ID?
-    @State private var diagramSelection: PageSelection?
+    @State private var diagramStation: Int?
+    /// Stable router injected once into the environment so `RootView` redraws never pass fresh
+    /// closures down to the Line Diagram spine buttons.
+    @State private var trainRouter = TrainMapRouter()
 
     var body: some View {
         TabView(selection: $tab) {
@@ -26,17 +29,18 @@ struct RootView: View {
                 MapTab(store: store, selection: $mapSelection, following: $mapFollowing, keepsZoomFor: mapKeepsZoomFor)
             }
             Tab(.tabLineDiagram, systemImage: "point.topleft.down.to.point.bottomright.curvepath", value: .lineDiagram) {
-                LineDiagramTab(store: store, selection: $diagramSelection)
-                    .environment(
-                        \.openTrainOnMap,
-                        OpenTrainOnMap { train in
-                            // The train opens on the map; a station open on the diagram closes.
-                            diagramSelection = nil
-                            openOnMap(train, keepingZoom: true)
-                        })
+                LineDiagramTab(store: store, selection: $diagramStation)
+                    .environment(trainRouter)
             }
         }
-        .overlay(alignment: .top) {
+        .onAppear {
+            trainRouter.openTrain = { train in
+                // The train opens on the map; a station open on the diagram closes.
+                diagramStation = nil
+                openOnMap(train, keepingZoom: true)
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
             if linkedTrainGone {
                 TrainGoneNote(shown: $linkedTrainGone)
             }
@@ -96,7 +100,7 @@ struct RootView: View {
 
     /// True when no train or station is open on either tab.
     private var idle: Bool {
-        mapSelection == nil && diagramSelection == nil
+        mapSelection == nil && diagramStation == nil
     }
 }
 

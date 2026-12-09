@@ -4,43 +4,43 @@ import SwiftUI
 
 struct LineDiagramTab: View {
     let store: TimetableStore
-    /// The train or station open in the sheet; RootView holds it, so it knows when a page is open.
-    @Binding var selection: PageSelection?
+    /// The station open in the sheet or column; RootView holds it, so it knows when a page is open.
+    @Binding var selection: Int?
     /// Regular on a wide screen such as the open iPhone Duo, where a page opens in a column.
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Kept above the size-class branch so folding/unfolding iPhone Duo preserves the diagram state.
+    @State private var diagramState = LineDiagramState()
 
     var body: some View {
         if let engine = store.engine {
             Group {
                 if #available(iOS 27.1, *), sizeClass == .regular {
-                    // On a wide screen the train or station opens in a column over the diagram's
+                    // On a wide screen the station opens in a column over the diagram's
                     // trailing side, as the map's panel does.
                     MapColumn(identifier: A11yID.LineDiagram.column, shows: selection != nil, withinSafeArea: true) {
                         insets in
                         // The diagram stops at its safe area, short of the tab strip on the right
                         // of the open Duo held wide, so the inset is from that safe area's edge.
-                        LineDiagramPage(store: store, selection: $selection, tapCloses: selection != nil)
+                        LineDiagramPage(store: store, state: diagramState, selection: $selection, tapCloses: selection != nil)
                             .safeAreaPadding(.trailing, insets.trailing)
                     } panel: {
-                        if case .station(let station) = selection {
+                        if let station = selection {
                             DiagramSheet(engine: engine, station: station)
                                 // Close clears the page open in the column.
-                                .environment(\.pageClose, .selection($selection))
+                                .environment(\.pageClose, .station($selection))
                                 // A new station starts its board afresh, as a new sheet does.
-                                .id(selection)
+                                .id(station)
                         }
                     }
                 } else {
-                    LineDiagramPage(store: store, selection: $selection, tapCloses: false)
+                    LineDiagramPage(store: store, state: diagramState, selection: $selection, tapCloses: false)
                 }
             }
             // The sheet holds the page only on a narrow screen: a fold or an unfold moves the page
             // between the sheet and the column, and the dismissed sheet does not close it.
-            .sheet(item: $selection[shownIf: !inColumn]) { chosen in
-                if case .station(let station) = chosen {
-                    DiagramSheetContent(engine: engine, station: station)
-                        .presentationDetents([.medium, .large])
-                }
+            .sheet(item: $selection[shownIf: !inColumn].asStationSheet) { item in
+                DiagramSheetContent(engine: engine, station: item.id)
+                    .presentationDetents([.medium, .large])
             }
         } else {
             TimetableUnavailable(state: store.state)
@@ -52,6 +52,37 @@ struct LineDiagramTab: View {
         guard #available(iOS 27.1, *) else { return false }
         return sizeClass == .regular
     }
+}
+
+private struct StationSheetItem: Identifiable {
+    let id: Int
+}
+
+extension Binding where Value == Int? {
+    fileprivate var asStationSheet: Binding<StationSheetItem?> {
+        Binding<StationSheetItem?>(
+            get: { wrappedValue.map(StationSheetItem.init) },
+            set: { wrappedValue = $0?.id }
+        )
+    }
+}
+
+/// Persistent Line Diagram state hoisted above the Duo size-class branch.
+@Observable
+private final class LineDiagramState {
+    /// The lines this second, the same array while they stay the same.
+    var lines: [LineSummary] = []
+    /// The trains with their places, for the chosen line and the lines beside it, so a page
+    /// slides in with its trains. Each line's rows hold on its own stations only.
+    var placed: [Int: [SpineTrain]] = [:]
+    /// The revision `lines` and `placed` come from: their indices hold in that timetable only.
+    var workedOut: Int?
+    /// The line of the page in view; it follows the finger, and the chosen line follows it when
+    /// the scroll stops.
+    var page: Int?
+    /// Where the pages are as they slide, for the chips alone: the pages do not read it, so they
+    /// are not drawn again on each frame of a slide.
+    let progress = PageProgress()
 }
 
 /// Where the Line Diagram keeps the name of the last line the rider looked at; a name stays the
@@ -78,63 +109,66 @@ private struct DiagramSheetContent: View {
 private struct LineDiagramPage: View {
     /// The timetable's engine, its revision and the diagram of each line.
     let store: TimetableStore
-    @Binding var selection: PageSelection?
+    @Bindable var state: LineDiagramState
+    @Binding var selection: Int?
     /// True where a tap away from the trains and stations closes the open page: in the column,
     /// as a tap on the map closes the map's page. A sheet closes on such a tap by itself.
     let tapCloses: Bool
     @Environment(\.timeSource) private var time
-    @AppStorage(ChosenLine.key) private var chosenName = ""
+    @SceneStorage(ChosenLine.key) private var sceneChosenName = ""
+    @AppStorage(ChosenLine.key) private var persistedChosenName = ""
     @Query private var stars: [Star]
-    /// The lines this second, the same array while they stay the same.
-    @State private var lines: [LineSummary] = []
-    /// The trains with their places, for the chosen line and the lines beside it, so a page
-    /// slides in with its trains. Each line's rows hold on its own stations only.
-    @State private var placed: [Int: [SpineTrain]] = [:]
-    /// The revision `lines` and `placed` come from: their indices hold in that timetable only.
-    @State private var workedOut: Int?
-    /// The line of the page in view; it follows the finger, and the chosen line follows it when
-    /// the scroll stops.
-    @State private var page: Int?
-    /// Where the pages are as they slide, for the chips alone: the pages do not read it, so they
-    /// are not drawn again on each frame of a slide.
-    @State private var progress = PageProgress()
     /// The line whose name VoiceOver is on: after a swipe up or down on the name, it goes to the
     /// new line's name, as the old page is hidden from VoiceOver.
     @AccessibilityFocusState private var focusedLine: String?
     /// The line VoiceOver's swipe up or down on a name chose. Focus moves to its name once its
     /// page shows, not when it is chosen: until then the page is hidden from VoiceOver.
     @State private var focusOnChosen: String?
+    /// Pending VoiceOver focus target applied via `.task(id:)` so SwiftUI cancels stale focus moves.
+    @State private var focusTarget: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    private var chosenName: String {
+        sceneChosenName.isEmpty ? persistedChosenName : sceneChosenName
+    }
+
+    private func setChosenName(_ name: String) {
+        sceneChosenName = name
+        persistedChosenName = name
+    }
 
     var body: some View {
         // A fixed start: from `.now`, each drawing would start a new schedule, and its tick
         // would change on every drawing.
         TimelineView(.periodic(from: Self.tickStart, by: 1)) { context in
-            let now = time.now
+            let day = ServiceDate(time.now)
             // Until the lines of a new timetable are worked out, the old ones are not shown.
-            let current = workedOut == store.revision
-            let lines = current ? lines : []
+            let current = state.workedOut == store.revision
+            let lines = current ? state.lines : []
             let chosen = lines.first { $0.name == chosenName } ?? lines.first
+            let choose = ChooseLine(
+                sceneName: $sceneChosenName, persistedName: $persistedChosenName, focusOnChosen: $focusOnChosen)
             VStack(spacing: 0) {
-                LineChips(lines: lines, chosen: chosen?.id, progress: progress)
-                    // A scroll view draws its content into the safe area along its axis; the chips
-                    // stay in the row's own frame, clear of the status bar and the tab strip that the
-                    // open Duo shows on the right.
-                    .clipped()
-                if let chosen, let engine = store.engine {
+                LineChips(
+                    lines: lines, chosen: chosen?.id, progress: state.progress,
+                    sceneChosenName: $sceneChosenName, persistedChosenName: $persistedChosenName
+                )
+                // A scroll view draws its content into the safe area along its axis; the chips
+                // stay in the row's own frame, clear of the status bar and the tab strip that the
+                // open Duo shows on the right.
+                .clipped()
+                if let chosen {
+                    let focus = $focusedLine
                     ScrollView(.horizontal) {
                         LazyHStack(spacing: 0) {
                             ForEach(lines) { line in
                                 LinePage(
-                                    line: line, store: store, engine: engine, now: now,
+                                    lineID: line.id, lineName: line.name, store: store, day: day,
+                                    state: state, current: current,
                                     neighbours: Neighbours(of: line, in: lines),
-                                    trains: current ? placed[line.id] ?? [] : [], selection: $selection,
-                                    tapCloses: tapCloses, focusedLine: $focusedLine
-                                ) { name in
-                                    chosenName = name
-                                    focusOnChosen = name
-                                }
+                                    selection: $selection, tapCloses: tapCloses, focusedLine: focus, choose: choose
+                                )
                                 .containerRelativeFrame(.horizontal)
                                 // Only the chosen line's page is read out and found by the journeys;
                                 // the pages beside it are built so that they can slide in.
@@ -150,38 +184,41 @@ private struct LineDiagramPage: View {
                     .scrollIndicators(.hidden)
                     // As the chips do: the next page does not show under that tab strip.
                     .clipped()
-                    .scrollPosition(id: $page)
+                    .scrollPosition(id: $state.page)
                     .onScrollGeometryChange(for: Double.self) { geometry in
                         // The pages are the same width, so the offset over that width is the page.
                         let width = geometry.contentSize.width / CGFloat(max(lines.count, 1))
                         return width > 0 ? (geometry.contentOffset.x + geometry.contentInsets.leading) / width : 0
                     } action: { _, position in
-                        progress.value = position
+                        state.progress.value = position
                     }
                     .onScrollPhaseChange { _, phase in
                         // The chosen line changes when the pages come to rest, not on the way.
-                        if phase == .idle, let name = lines.first(where: { $0.id == page })?.name, name != chosenName {
-                            chosenName = name
+                        if phase == .idle, let name = lines.first(where: { $0.id == state.page })?.name, name != chosenName {
+                            setChosenName(name)
                         }
                     }
                     .onChange(of: chosen.id, initial: true) { old, new in
                         // A chip or VoiceOver chose the line: slide to its page, or show it at once
                         // with Reduce Motion, and with VoiceOver, which would otherwise scroll to the
                         // focused name while the pages slide.
-                        if page != new {
+                        if state.page != new {
                             if old == new || reduceMotion || voiceOver {
-                                page = new
+                                state.page = new
                             } else {
-                                withAnimation(.snappy) { page = new }
+                                withAnimation(.snappy) { state.page = new }
                             }
                         }
                         // After the page shows, VoiceOver moves to the name of the line it chose. Any
                         // other change of line drops the request, so it never moves focus later.
                         let asked = focusOnChosen
                         focusOnChosen = nil
-                        if let asked, asked == chosen.name {
-                            Task { focusedLine = asked }
-                        }
+                        focusTarget = (asked == chosen.name) ? asked : nil
+                    }
+                    .task(id: focusTarget) {
+                        guard let target = focusTarget else { return }
+                        focusedLine = target
+                        focusTarget = nil
                     }
                 } else {
                     ContentUnavailableView(.diagramNoLines, systemImage: "tram")
@@ -210,7 +247,7 @@ private struct LineDiagramPage: View {
         guard let engine = store.engine else { return }
         let trains = engine.trains(at: now)
         let latest = engine.lineSummaries(at: now, trains: trains, starred: stars.names(.line))
-        if latest != lines { lines = latest }
+        if latest != state.lines { state.lines = latest }
         var latestPlaced: [Int: [SpineTrain]] = [:]
         if let index = latest.firstIndex(where: { $0.name == chosenName }) ?? (latest.isEmpty ? nil : 0) {
             for line in latest[max(index - 1, 0)...min(index + 1, latest.count - 1)] {
@@ -220,36 +257,52 @@ private struct LineDiagramPage: View {
                 }
             }
         }
-        if latestPlaced != placed { placed = latestPlaced }
-        workedOut = store.revision
+        if latestPlaced != state.placed { state.placed = latestPlaced }
+        state.workedOut = store.revision
+    }
+}
+
+/// Value-type line chooser for VoiceOver adjustable actions, replacing per-body closures.
+private struct ChooseLine {
+    @Binding var sceneName: String
+    @Binding var persistedName: String
+    @Binding var focusOnChosen: String?
+
+    func callAsFunction(_ name: String) {
+        sceneName = name
+        persistedName = name
+        focusOnChosen = name
     }
 }
 
 /// One line's page: its facts and its spine, scrolling up and down.
 private struct LinePage: View {
-    let line: LineSummary
+    let lineID: Int
+    let lineName: String
     let store: TimetableStore
-    let engine: MotionEngine
-    let now: Date
+    /// Service day instead of per-second `Date` so frequency and staleness only recalculate daily.
+    let day: ServiceDate
+    let state: LineDiagramState
+    let current: Bool
     let neighbours: Neighbours
-    let trains: [SpineTrain]
-    @Binding var selection: PageSelection?
+    @Binding var selection: Int?
     let tapCloses: Bool
     var focusedLine: AccessibilityFocusState<String?>.Binding
-    /// Chooses a line from VoiceOver's swipe up or down on the name.
-    let choose: (String) -> Void
+    let choose: ChooseLine
     @Environment(\.linePalette) private var palette
 
     var body: some View {
         ScrollView {
-            LineFacts(
-                name: line.name, frequency: engine.frequency(of: line.id, on: ServiceDate(now)),
-                staleSince: engine.timetable.staleSince(on: ServiceDate(now)), neighbours: neighbours,
-                focusedLine: focusedLine, choose: choose)
-            LineSpine(
-                stations: store.diagrams[line.id].stations, timetable: engine.timetable,
-                color: palette.color(forLine: line.id),
-                trains: trains, selection: $selection)
+            if let engine = store.engine {
+                LineFacts(
+                    name: lineName, frequency: engine.frequency(of: lineID, on: day),
+                    staleSince: engine.timetable.staleSince(on: day), neighbours: neighbours,
+                    focusedLine: focusedLine, choose: choose)
+                LineSpine(
+                    stations: store.diagrams[lineID].stations, timetable: engine.timetable,
+                    color: palette.color(forLine: lineID),
+                    trains: current ? state.placed[lineID] ?? [] : [], selection: $selection)
+            }
         }
         .contentShape(.rect)
         .gesture(TapGesture().onEnded { selection = nil }, isEnabled: tapCloses)
@@ -287,7 +340,7 @@ private struct LineFacts: View {
     /// VoiceOver's place on the names.
     var focusedLine: AccessibilityFocusState<String?>.Binding
     /// Chooses the line before or after, and moves VoiceOver to its name once its page shows.
-    let choose: (String) -> Void
+    let choose: ChooseLine
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -328,6 +381,8 @@ private struct LineChips: View {
     let lines: [LineSummary]
     let chosen: Int?
     let progress: PageProgress
+    @Binding var sceneChosenName: String
+    @Binding var persistedChosenName: String
     @Environment(\.linePalette) private var palette
     /// Each chip's capsule in the row, by its index.
     @State private var capsules: [Int: CGRect] = [:]
@@ -338,13 +393,15 @@ private struct LineChips: View {
         let at = min(max(progress.value, 0), Double(max(lines.count - 1, 0)))
         let lit = Int(at.rounded())
         // A plain stack: a timetable has about twenty lines, and the row follows the pages.
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                ForEach(lines.enumerated(), id: \.element.id) { index, line in
                     LineChip(
-                        line: line.id, name: line.name, isChosen: line.id == chosen, isLit: index == lit,
-                        highlight: max(0, 1 - abs(at - Double(index)))
-                    ) { capsules[index] = $0 }
+                        index: index, line: line.id, name: line.name, isChosen: line.id == chosen, isLit: index == lit,
+                        highlight: max(0, 1 - abs(at - Double(index))),
+                        sceneChosenName: $sceneChosenName, persistedChosenName: $persistedChosenName,
+                        capsules: $capsules
+                    )
                 }
             }
             .background(alignment: .topLeading) {
@@ -360,6 +417,7 @@ private struct LineChips: View {
             .padding(.horizontal)
             .padding(.vertical, 2)
         }
+        .scrollIndicators(.hidden)
         .scrollPosition($position)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
@@ -411,6 +469,7 @@ private enum ChipRow {
 }
 
 private struct LineChip: View {
+    let index: Int
     /// The line's index in the timetable, which picks its colour.
     let line: Int
     let name: String
@@ -420,33 +479,47 @@ private struct LineChip: View {
     let isLit: Bool
     /// How much of the highlight is on this chip, from 0 to 1: its own grey fades as it comes.
     let highlight: Double
-    /// Gives the chip's capsule in the row, for the highlight.
-    let onCapsule: (CGRect) -> Void
-    @AppStorage(ChosenLine.key) private var chosenName = ""
+    @Binding var sceneChosenName: String
+    @Binding var persistedChosenName: String
+    @Binding var capsules: [Int: CGRect]
     @Environment(\.linePalette) private var palette
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         Button {
-            chosenName = name
+            sceneChosenName = name
+            persistedChosenName = name
         } label: {
-            Text(verbatim: name)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .foregroundStyle(
-                    isLit
-                        ? AnyShapeStyle(ReadableText(background: palette.color(forLine: line)))
-                        : AnyShapeStyle(Color.primary)
-                )
-                .background(Color.secondary.opacity(0.15 * (1 - highlight)), in: .capsule)
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .named(ChipRow.space))
-                } action: {
-                    onCapsule($0)
+            HStack(spacing: 4) {
+                if differentiateWithoutColor, isChosen {
+                    Image(systemName: "checkmark")
+                        .font(.caption.bold())
+                        .accessibilityHidden(true)
                 }
-                // The chip looks small; its tap area is the full 44 points high.
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+                Text(verbatim: name)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .foregroundStyle(
+                isLit
+                    ? AnyShapeStyle(ReadableText(background: palette.color(forLine: line)))
+                    : AnyShapeStyle(Color.primary)
+            )
+            .background(Color.secondary.opacity(0.15 * (1 - highlight)), in: .capsule)
+            .overlay {
+                if differentiateWithoutColor, isChosen {
+                    Capsule().stroke(.primary, lineWidth: 1.5)
+                }
+            }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named(ChipRow.space))
+            } action: {
+                if capsules[index] != $0 { capsules[index] = $0 }
+            }
+            // The chip looks small; its tap area is the full 44 points high.
+            .frame(minHeight: 44)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isChosen ? .isSelected : [])

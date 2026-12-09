@@ -19,6 +19,9 @@ struct MapTab: View {
     /// Regular on a wide screen such as the open iPhone Duo, where the panel is a column beside the map.
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var trains = TrainsModel()
+    /// Persists map canvas caches (stripes, label sizes, camera state) above the Duo size-class
+    /// branch so folding/unfolding never rebuilds map caches from scratch.
+    @State private var mapCanvas = MapCanvasState()
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var panelHeight: PanelHeight = .half
     @State private var panelTotal: CGFloat = 700
@@ -37,20 +40,21 @@ struct MapTab: View {
         let chosen = chosenTrain
         let timeline = chosen.flatMap { train in store.engine.map { $0.timeline(of: train) } }
         let settled = trains.settled(for: store.revision)
-        let followState = chosen.flatMap { train in timeline.flatMap { follow(train, timeline: $0) } }
+        let followControl = chosen.flatMap { train in timeline.flatMap { makeFollowControl(train, timeline: $0) } }
         let color = color(of: chosen)
         Group {
             if #available(iOS 27.1, *), sizeClass == .regular {
                 MapColumn { insets in
                     TrainsMap(
-                        store: store, trains: trains, position: $position, selection: $selection, following: $following,
-                        keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote, insets: insets)
+                        store: store, trains: trains, canvas: mapCanvas, position: $position, selection: $selection,
+                        following: $following, keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight,
+                        locationNote: $locationNote, insets: insets)
                 } panel: {
                     if store.state == .ready, let engine = store.engine, let now = trains.now {
                         VStack(spacing: 0) {
                             MapPanelHeader(
                                 stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
-                                selection: $selection, following: followState,
+                                selection: $selection, followControl: followControl,
                                 height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             MapPanelContent(
                                 engine: engine, now: now, settled: settled, timeline: timeline, color: color, selection: $selection,
@@ -61,8 +65,9 @@ struct MapTab: View {
             } else {
                 ZStack(alignment: .bottom) {
                     TrainsMap(
-                        store: store, trains: trains, position: $position, selection: $selection, following: $following,
-                        keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote,
+                        store: store, trains: trains, canvas: mapCanvas, position: $position, selection: $selection,
+                        following: $following, keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight,
+                        locationNote: $locationNote,
                         insets: EdgeInsets(
                             top: 0, leading: 0, bottom: store.state == .ready ? panelHeight.points(in: panelTotal) : 0, trailing: 0))
                     if store.state == .ready, let engine = store.engine, let now = trains.now {
@@ -72,7 +77,7 @@ struct MapTab: View {
                             LinePanel(height: $panelHeight, total: proxy.size.height) {
                                 MapPanelHeader(
                                     stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
-                                    selection: $selection, following: followState,
+                                    selection: $selection, followControl: followControl,
                                     height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             } content: {
                                 MapPanelContent(
@@ -139,26 +144,14 @@ struct MapTab: View {
     /// starts, or takes the place of the one before. Follow off ends both. A drag on the map
     /// stops only the map, so the Lock Screen keeps the train, and the button then brings the
     /// map back to it.
-    private func follow(_ train: TrainState, timeline: TrainTimeline) -> Binding<FollowState>? {
+    private func makeFollowControl(_ train: TrainState, timeline: TrainTimeline) -> FollowControl? {
         guard let timetable = store.timetable, timetable.trips.indices.contains(train.trip) else { return nil }
         let trip = timetable.trips[train.trip]
-        let followed = { follower.isFollowing(trip: trip.id, day: train.day) }
-        return Binding {
-            FollowState(followed: followed(), mapFollows: following == train.id)
-        } set: { state in
-            following = state == .following ? train.id : nil
-            switch state {
-            case .off:
-                follower.unfollow()
-            case .following where !followed():
-                follower.follow(
-                    FollowedTrain(
-                        timeline: timeline, trip: trip.id, day: train.day, line: timetable.lines[trip.line].name,
-                        colour: palette.slot(of: trip.line), shift: Date().timeIntervalSince(time.now)))
-            case .following, .released:
-                break
-            }
-        }
+        let isFollowed = follower.isFollowing(trip: trip.id, day: train.day)
+        return FollowControl(
+            state: FollowState(followed: isFollowed, mapFollows: following == train.id),
+            train: train, timeline: timeline, tripID: trip.id, lineName: timetable.lines[trip.line].name,
+            colour: palette.slot(of: trip.line), follower: follower, time: time, following: $following)
     }
 
     private func color(of train: TrainState?) -> Color {

@@ -19,7 +19,7 @@ struct MapPanelHeader: View {
     @Binding var selection: PageSelection?
     /// Follow on the train's page: it keeps the train in the middle of the map and on the Lock
     /// Screen; nil hides the button.
-    let following: Binding<FollowState>?
+    let followControl: FollowControl?
     /// The sheet's height. The column shows the panel at the last height the sheet had.
     let height: PanelHeight
     @Binding var filter: LineFilter
@@ -32,7 +32,7 @@ struct MapPanelHeader: View {
         switch selection {
         case .train:
             TrainPage(
-                heading: timeline.map { TrainHeading(timeline: $0, now: now) }, color: color, following: following,
+                heading: timeline.map { TrainHeading(timeline: $0, now: now) }, color: color, followControl: followControl,
                 stationPage: $selection
             )
             // Back clears the panel's page.
@@ -118,8 +118,8 @@ struct MapPanelContent: View {
             case nil:
                 if query.searching {
                     StationResults(
-                        names: engine.stationNames, calls: engine.callsPerStation, query: query, selection: $selection,
-                        height: $height)
+                        names: engine.stationNames, foldedNames: engine.foldedStationNames, calls: engine.callsPerStation,
+                        query: query, selection: $selection, height: $height)
                 } else if settled.isEmpty, let first = engine.firstTrain(after: now) {
                     VStack(spacing: 12) {
                         StaleNote(since: engine.timetable.staleSince(on: ServiceDate(now)))
@@ -142,15 +142,31 @@ private struct LineList: View {
     let filter: LineFilter
     let stars: [Star]
     @Binding var selection: PageSelection?
+    @State private var rows: [LineRowItem] = []
+    @State private var stations: [StarredStation] = []
+    @State private var staleSince: ServiceDate?
+
+    private var momentKey: LineListKey {
+        let minute = Int(now.timeIntervalSinceReferenceDate / 60)
+        let departurePassed = stations.contains { station in
+            station.next.map { now > $0.time } ?? false
+        }
+        var hasher = Hasher()
+        for train in settled {
+            hasher.combine(engine.timetable.trips[train.trip].line)
+        }
+        hasher.combine(settled.count)
+        for star in stars {
+            hasher.combine(star.kind)
+            hasher.combine(star.name)
+        }
+        hasher.combine(stars.count)
+        return LineListKey(
+            minute: minute, departurePassed: departurePassed, filter: filter,
+            feedDate: engine.timetable.feedDate, digest: hasher.finalize())
+    }
 
     var body: some View {
-        let starred = stars.names(.line)
-        let lines = engine.lineSummaries(at: now, trains: settled, starred: starred).filter {
-            filter.includes($0, starred: starred)
-        }
-        // The note scrolls with the lines, so at large text sizes it never pushes them off the panel.
-        let staleSince = engine.timetable.staleSince(on: ServiceDate(now))
-        let stations = filter == .international ? [] : StarredStation.all(stars.names(.station), engine: engine, now: now)
         List {
             if staleSince != nil {
                 StaleNote(since: staleSince)
@@ -167,8 +183,8 @@ private struct LineList: View {
                 }
             }
             Section {
-                ForEach(lines) { line in
-                    LineRow(line: line.id, name: line.name, trainsNow: line.trainsNow, starred: starred.contains(line.name))
+                ForEach(rows) { row in
+                    LineRow(line: row.id, name: row.name, trainsNow: row.trainsNow, starred: row.starred)
                         .listRowBackground(Color.clear)
                 }
             } header: {
@@ -180,9 +196,40 @@ private struct LineList: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .overlay {
-            if lines.isEmpty, stations.isEmpty, filter == .starred {
+            if rows.isEmpty, stations.isEmpty, filter == .starred {
                 ContentUnavailableView(.lineNoneStarred, systemImage: "star", description: Text(.lineNoneStarredDetail))
             }
         }
+        .onChange(of: momentKey, initial: true) {
+            refresh()
+        }
     }
+
+    private func refresh() {
+        let starredLines = stars.names(.line)
+        let updatedRows = engine.lineSummaries(at: now, trains: settled, starred: starredLines)
+            .filter { filter.includes($0, starred: starredLines) }
+            .map { LineRowItem(id: $0.id, name: $0.name, trainsNow: $0.trainsNow, starred: starredLines.contains($0.name)) }
+        if updatedRows != rows { rows = updatedRows }
+        staleSince = engine.timetable.staleSince(on: ServiceDate(now))
+        stations =
+            filter == .international
+            ? [] : StarredStation.all(stars.names(.station), engine: engine, now: now)
+    }
+}
+
+private struct LineRowItem: Identifiable, Equatable {
+    let id: Int
+    let name: String
+    let trainsNow: Int
+    let starred: Bool
+}
+
+/// Constant-time change key for `LineList` so 1 Hz body evaluations do not walk arrays/sets.
+private struct LineListKey: Equatable {
+    let minute: Int
+    let departurePassed: Bool
+    let filter: LineFilter
+    let feedDate: Int
+    let digest: Int
 }

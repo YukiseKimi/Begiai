@@ -27,9 +27,9 @@ enum PanelHeight: CaseIterable {
         }
     }
 
-    func points(in total: CGFloat) -> CGFloat {
+    func points(in total: CGFloat, peek: CGFloat = 132) -> CGFloat {
         switch self {
-        case .peek: 132
+        case .peek: min(peek, total * 0.4)
         case .half: total * 0.45
         case .full: total * 0.88
         }
@@ -44,6 +44,7 @@ struct LinePanel<Header: View, Content: View>: View {
     /// How far the finger has moved the panel. When the finger lifts, it goes back to 0 with the
     /// same spring as the new height, so the panel glides to its height and does not jump first.
     @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = 132
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -56,40 +57,39 @@ struct LinePanel<Header: View, Content: View>: View {
     }
 
     var body: some View {
+        let shape = ConcentricRectangle(corners: .concentric(minimum: 28))
         VStack(spacing: 0) {
-            Capsule()
-                .fill(.secondary)
-                .frame(width: 36, height: 5)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
-                .onTapGesture { step() }
-                .gesture(resize)
-                .accessibilityElement()
-                .accessibilityLabel(Text(.panelResize))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityValue(Text(height.name))
-                .accessibilityAction { step() }
-                // Swipe up or down with VoiceOver to make the panel taller or shorter.
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: height = height.taller
-                    case .decrement: height = height.shorter
-                    @unknown default: break
-                    }
+            Button(action: step) {
+                Capsule()
+                    .fill(.secondary)
+                    .frame(width: 36, height: 5)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .gesture(resize)
+            .accessibilityLabel(Text(.panelResize))
+            .accessibilityValue(Text(height.name))
+            // Swipe up or down with VoiceOver to make the panel taller or shorter.
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: height = height.taller
+                case .decrement: height = height.shorter
+                @unknown default: break
                 }
-                .accessibilityIdentifier(A11yID.Map.panel)
+            }
+            .accessibilityIdentifier(A11yID.Map.panel)
             header
                 .contentShape(.rect)
                 .gesture(resize)
             content
         }
-        .frame(height: min(total, max(80, height.points(in: total) - drag)), alignment: .top)
+        .frame(height: min(total, max(80, height.points(in: total, peek: peekHeight) - drag)), alignment: .top)
         // With Reduce Motion the panel lands at once when the finger lifts.
         .transaction(value: drag) { if reduceMotion { $0.animation = nil } }
         .frame(maxWidth: .infinity)
-        .clipShape(.rect(cornerRadius: 28))
-        .glassEffect(in: .rect(cornerRadius: 28))
+        .clipShape(shape)
+        .glassEffect(in: shape)
         .padding(.horizontal, 8)
         // With Reduce Motion the panel takes its new height at once, with no spring.
         .animation(reduceMotion ? nil : .snappy, value: height)
@@ -102,8 +102,11 @@ struct LinePanel<Header: View, Content: View>: View {
         DragGesture(coordinateSpace: .global)
             .updating($drag) { value, state, _ in state = value.translation.height }
             .onEnded { value in
-                let target = height.points(in: total) - value.predictedEndTranslation.height
-                height = PanelHeight.allCases.min { abs($0.points(in: total) - target) < abs($1.points(in: total) - target) } ?? height
+                let target = height.points(in: total, peek: peekHeight) - value.predictedEndTranslation.height
+                height =
+                    PanelHeight.allCases.min {
+                        abs($0.points(in: total, peek: peekHeight) - target) < abs($1.points(in: total, peek: peekHeight) - target)
+                    } ?? height
             }
     }
 

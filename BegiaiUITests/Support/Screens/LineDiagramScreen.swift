@@ -144,7 +144,8 @@ struct LineDiagramScreen {
 
     /// Taps the diagram above the sheet, as a rider taps outside it.
     func tapAboveTheSheet() {
-        journey.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        let size = journey.window.frame.size
+        journey.spot(CGPoint(x: size.width * 0.5, y: size.height * 0.2)).tap()
     }
 
     /// Taps the diagram left of `limit` where no train, station, chip or text is, as a rider
@@ -155,11 +156,7 @@ struct LineDiagramScreen {
             A11yID.LineDiagram.train, A11yID.LineDiagram.station, A11yID.LineDiagram.chip, A11yID.LineDiagram.page,
             A11yID.LineDiagram.frequency, A11yID.Notices.link, A11yID.Timetable.stale,
         ]
-        let taken = ids.flatMap { id in
-            journey.app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex.map {
-                $0.frame.insetBy(dx: -20, dy: -20)
-            }
-        }
+        let taken = journey.snapshotElements(identifiers: Set(ids)).map { $0.frame.insetBy(dx: -20, dy: -20) }
         let spots = stride(from: 0.1, through: 0.9, by: 0.1).flatMap { x in
             stride(from: 0.4, through: 0.9, by: 0.05).map { y in CGPoint(x: limit * x, y: window.height * y) }
         }
@@ -171,9 +168,9 @@ struct LineDiagramScreen {
     }
 
     func expectTheSheetClosed(file: StaticString = #filePath, line: UInt = #line) {
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: journey.element(A11yID.Train.title))
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [gone], timeout: 3), .completed, "Line Diagram: the sheet stays open after a tap outside it",
+        let board = journey.element(A11yID.Board.title)
+        XCTAssertTrue(
+            board.waitForNonExistence(timeout: 3), "Line Diagram: the sheet stays open after a tap outside it",
             file: file, line: line)
     }
 

@@ -45,9 +45,12 @@ Generated from `Begiai/A11yID.swift` by `script/test.sh a11y`. Do not edit.
 | `about.unofficial` | the note that the app is not from LTG | About |
 | `about.largerMarkers` | the Larger markers toggle | About |
 | `about.highContrast` | the High contrast toggle | About |
-| `about.tipThanks` | the thank-you, or the waiting or failed note, after a tip | About |
+| `about.tipThanks` | the thank-you after a completed tip | About |
+| `about.tipWaiting` | the waiting note after a pending tip | About |
+| `about.tipFailed` | the failure note after a failed tip | About |
 | `notices.link` | the link to LTG Link's notices | Line Diagram, Train |
 | `timetable.stale` | the note that the timetable is old | Map, Line Diagram |
+| `timetable.failed` | the message shown when the timetable fails to load | Map, Line Diagram |
 | `liveActivity.title` | the title of a followed train's Live Activity | Lock Screen |
 | `liveActivity.bar` | the journey bar of a followed train's Live Activity | Lock Screen, Dynamic Island |
 | `liveActivity.next` | the next stop of a followed train's Live Activity | Lock Screen |

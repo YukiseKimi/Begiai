@@ -51,16 +51,27 @@ struct TrainLabel: View {
     }
 
     var body: some View {
-        HStack(spacing: 2) {
+        Label {
+            Text(verbatim: destination)
+        } icon: {
             Image(systemName: "arrow.up")
                 .imageScale(.small)
                 .rotationEffect(.degrees(heading))
-            Text(verbatim: destination)
         }
+        .labelStyle(CompactMapLabelStyle())
         .font(.caption2.weight(.medium))
         .padding(.horizontal, 4)
         .background(.regularMaterial, in: .rect(cornerRadius: 4))
         .fixedSize()
+    }
+}
+
+private struct CompactMapLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 2) {
+            configuration.icon
+            configuration.title
+        }
     }
 }
 
@@ -77,17 +88,18 @@ private struct TrainSymbol: View {
     let scale: CGFloat
     @Environment(\.markerStyle) private var style
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     /// The station ring a standing train shows, as wide as a station's ring on the map.
     private static let ring: CGFloat = 10
 
-    /// White on a colour, or a dark ring around it with high contrast.
-    private var outline: Color { style.highContrast && colorScheme == .light ? .black : .white }
+    /// White on a colour, or a dark ring around it with high contrast or Differentiate Without Color.
+    private var outline: Color { (style.highContrast || differentiateWithoutColor) && colorScheme == .light ? .black : .white }
 
     var body: some View {
         TrainBullet()
             .fill(color)
-            .overlay(TrainBullet().stroke(outline, lineWidth: chosen ? 3 : style.highContrast ? 2.5 : 1.5))
+            .stroke(outline, lineWidth: chosen ? 3 : (style.highContrast || differentiateWithoutColor) ? 2.5 : 1.5)
             .overlay(alignment: .top) {
                 Capsule()
                     .fill(.white)

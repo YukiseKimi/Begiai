@@ -51,7 +51,12 @@ lane_format() {
   fi
 }
 
+need_timeout() {
+  command -v timeout > /dev/null 2>&1 || { echo "NO TIMEOUT install GNU coreutils (brew install coreutils) so timeout is on PATH"; exit 4; }
+}
+
 lane_unit() {
+  need_timeout
   local filter=()
   case ${1:-} in
     --area)
@@ -74,7 +79,11 @@ lane_unit() {
   local count
   count=$(grep -oE 'Test run with [0-9]+ test' "$log" | grep -oE '[0-9]+' | paste -sd+ - | bc)
   if [[ $code == 0 ]]; then
-    echo "GREEN ${count:-0} tests · unit · $((SECONDS - start)) s"
+    if [[ ${count:-0} -eq 0 ]]; then
+      echo "NO TESTS ran · unit · log: $log"
+      exit 3
+    fi
+    echo "GREEN ${count} tests · unit · $((SECONDS - start)) s"
   else
     echo "RED unit · log: $log"
     python3 -I script/test/unit_failures.py "$log" BegiaiKit/Tests
@@ -88,6 +97,7 @@ simulator() {
 }
 
 lane_journey() {
+  need_timeout
   local build=1 selectors=()
   for word in "$@"; do
     case $word in
@@ -142,6 +152,7 @@ lane_journey() {
 }
 
 lane_build() {
+  need_timeout
   local log="$RUNS/build.log" app
   timeout 900 xcodebuild build -scheme Begiai -configuration Release -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$DERIVED" CODE_SIGNING_ALLOWED=NO > "$log" 2>&1 || {

@@ -8,6 +8,7 @@ final class LiveActivityJourney: JourneyCase {
     /// but the Dynamic Island, then skips to say so.
     @MainActor
     func testFollowPutsTheTrainOnTheLockScreenUntilFollowOff() throws {
+        cleansUpLiveActivities = true
         let journey = JourneyApp()
         journey.launch(.map)
         let map = MapScreen(journey: journey)
@@ -45,6 +46,7 @@ final class LiveActivityJourney: JourneyCase {
     /// the map back to it and ends nothing; Follow off then ends both.
     @MainActor
     func testADragLetsTheMapGoAndShowTrainBringsItBack() {
+        cleansUpLiveActivities = true
         let journey = JourneyApp()
         journey.launch(.map)
         let map = MapScreen(journey: journey)
@@ -78,6 +80,7 @@ final class LiveActivityJourney: JourneyCase {
     /// The followed train outlives a relaunch, and following another train takes its place.
     @MainActor
     func testFollowingAnotherTrainTakesThePlaceOfTheFirst() {
+        cleansUpLiveActivities = true
         let journey = JourneyApp()
         journey.launch(.map)
         let map = MapScreen(journey: journey)
@@ -96,15 +99,5 @@ final class LiveActivityJourney: JourneyCase {
         lockScreen.expectActivity(route: second, place: place)
         lockScreen.close()
         train.unfollow()
-    }
-
-    /// A Live Activity left running makes the next install of the app stop the app that a
-    /// test has just launched, and it comes back without its launch arguments. So a test
-    /// that fails with a train followed ends its activity: a sealed launch with --reset does.
-    override func tearDown() {
-        if testRun?.hasSucceeded == false {
-            MainActor.assumeIsolated { LockScreen.endActivities() }
-        }
-        super.tearDown()
     }
 }

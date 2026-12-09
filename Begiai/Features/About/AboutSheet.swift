@@ -34,6 +34,8 @@ struct AboutButton: View {
 struct AboutSheet: View {
     let timetable: Timetable?
     @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .body) private var bulletWidth: CGFloat = 11
+    @ScaledMetric(relativeTo: .body) private var bulletHeight: CGFloat = 20
 
     static let gtfs = URL(string: "https://www.visimarsrutai.lt/gtfs/")!
 
@@ -43,7 +45,7 @@ struct AboutSheet: View {
                 Section {
                     Text(.trainEstimated)
                     LegendRow(text: .aboutLegendTrain) {
-                        TrainBullet().fill(.tint).frame(width: 11, height: 20).rotationEffect(.degrees(45))
+                        TrainBullet().fill(.tint).frame(width: bulletWidth, height: bulletHeight).rotationEffect(.degrees(45))
                     }
                     LegendRow(text: .aboutLegendArrow) {
                         Image(systemName: "location.north.fill").foregroundStyle(.tint)

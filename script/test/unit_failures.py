@@ -23,7 +23,10 @@ def rerun(name, place):
         return f"rerun: script/test.sh unit --filter '/{name.split('(')[0]}\\('"
     file = place.split(":")[0] if place else ""
     for source in tests.rglob(file or "*.swift"):
-        found = re.search(r"@Test\(\s*" + re.escape(name) + r"[^\n]*\)\s*func\s+(\w+)", source.read_text())
+        found = re.search(
+            r"@Test\(\s*" + re.escape(name) + r"[\s\S]*?\)\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:(?:private|fileprivate|internal|public)\s+)?func\s+(\w+)",
+            source.read_text(),
+        )
         if found:
             return f"rerun: script/test.sh unit --filter '/{found.group(1)}\\('"
     return f"rerun: script/test.sh unit --filter '{Path(file).stem}'" if file else "rerun: script/test.sh unit"
@@ -47,11 +50,12 @@ for index, line in enumerate(lines):
     print(f"  {rerun(name, place)}")
     printed = True
 
-crashed = any("Fatal error" in line or "exited with unexpected signal" in line for line in lines)
+CRASH_MARKERS = ("Fatal error", "Precondition failed", "Assertion failed", "Thread sanitizer", "exited with unexpected signal")
+crashed = any(any(marker in line for marker in CRASH_MARKERS) for line in lines)
 if crashed or not printed:
     # The test process stopped, or no issue was recorded: say why, and which test was running.
     for line in lines:
-        if "Fatal error" in line:
+        if any(marker in line for marker in ("Fatal error", "Precondition failed", "Assertion failed", "Thread sanitizer")):
             print(f"  {line.strip()}")
         elif line.startswith("error:"):
             signal = re.search(r"exited with unexpected signal code \d+", line)

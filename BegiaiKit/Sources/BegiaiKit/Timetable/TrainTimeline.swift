@@ -38,7 +38,7 @@ extension MotionEngine {
 
     public func timeline(of train: TrainState) -> TrainTimeline {
         let trip = timetable.trips[train.trip]
-        let zero = train.day.timetableZero
+        let zero = day(train.day).zero
         let schedule = schedule(of: train.trip)
         let standing = standingStop(of: train)
         let next: Int? =

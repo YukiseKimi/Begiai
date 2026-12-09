@@ -1855,6 +1855,24 @@
         }
       }
     },
+    "Train.LockScreenUnavailable" : {
+      "comment" : "Train page: shown when the rider taps Follow while Live Activities are off or refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities are off in Settings, so this train stays in the app."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tiesioginė veikla išjungta nustatymuose, todėl traukinys rodomas tik programėlėje."
+          }
+        }
+      }
+    },
     "Train.OnLockScreen" : {
       "comment" : "VoiceOver value of the Follow button while the followed train's Live Activity shows.",
       "extractionState" : "manual",

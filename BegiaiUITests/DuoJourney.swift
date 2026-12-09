@@ -6,6 +6,7 @@ import XCTest
 final class DuoJourney: JourneyCase {
     @MainActor
     private func launchWide() throws -> (JourneyApp, MapScreen) {
+        try XCTSkipIf(JourneyApp.knownWideScreen == false, "Duo: this screen is narrow, so the panel is a sheet, not a column")
         let journey = JourneyApp()
         journey.launch(.map)
         let map = MapScreen(journey: journey)
@@ -16,6 +17,7 @@ final class DuoJourney: JourneyCase {
     @MainActor
     func testATrainOpensInTheColumnAndTheMapFollowsItBesideTheColumn() throws {
         let (journey, map) = try launchWide()
+        cleansUpLiveActivities = true
         let column = ColumnScreen(journey: journey, identifier: A11yID.Map.column)
         column.expectOnTheRight()
         column.expectHolds(A11yID.Map.runningCount, "the running count")

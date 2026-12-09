@@ -30,10 +30,22 @@ public struct LineDiagram: Sendable {
     private let timetable: Timetable
 
     public init(line: Int, timetable: Timetable) {
+        self.init(line: line, timetable: timetable, trips: timetable.trips.filter { $0.line == line })
+    }
+
+    private init(line: Int, timetable: Timetable, trips: [Trip]) {
         self.line = line
         self.timetable = timetable
-        stations = Self.order(of: line, in: timetable)
+        stations = Self.order(of: line, in: timetable, trips: trips)
         rows = Dictionary(uniqueKeysWithValues: stations.enumerated().map { ($1, $0) })
+    }
+
+    static func all(in timetable: Timetable) -> [LineDiagram] {
+        var tripsByLine = Array(repeating: [Trip](), count: timetable.lines.count)
+        for trip in timetable.trips where tripsByLine.indices.contains(trip.line) {
+            tripsByLine[trip.line].append(trip)
+        }
+        return timetable.lines.indices.map { LineDiagram(line: $0, timetable: timetable, trips: tripsByLine[$0]) }
     }
 
     public func place(of train: TrainState) -> Place? {
@@ -52,12 +64,22 @@ public struct LineDiagram: Sendable {
     /// from the line's first end; where two stations have no order, the one nearer that end
     /// goes first.
     static func order(of line: Int, in timetable: Timetable) -> [Int] {
+        order(of: line, in: timetable, trips: timetable.trips.filter { $0.line == line })
+    }
+
+    private static func order(of line: Int, in timetable: Timetable, trips: [Trip]) -> [Int] {
         guard let end = timetable.lines[line].ends.first else { return [] }
         let home = timetable.stations[end].coordinate
-        let distance = { (station: Int) in timetable.stations[station].coordinate.metres(to: home) }
+        var distances: [Int: Double] = [:]
+        func distance(_ station: Int) -> Double {
+            if let cached = distances[station] { return cached }
+            let value = timetable.stations[station].coordinate.metres(to: home)
+            distances[station] = value
+            return value
+        }
         var after: [Int: Set<Int>] = [:]
         var before: [Int: Int] = [:]
-        for trip in timetable.trips where trip.line == line {
+        for trip in trips {
             var stops = trip.stops.map(\.station)
             if distance(stops[0]) > distance(stops[stops.count - 1]) { stops.reverse() }
             for station in stops where after[station] == nil { after[station] = [] }
@@ -67,16 +89,20 @@ public struct LineDiagram: Sendable {
         }
         var ready = after.keys.filter { before[$0, default: 0] == 0 }
         var order: [Int] = []
+        var placed: Set<Int> = []
+        order.reserveCapacity(after.count)
+        placed.reserveCapacity(after.count)
         while !ready.isEmpty {
             ready.sort { distance($0) > distance($1) }
             let station = ready.removeLast()
             order.append(station)
+            placed.insert(station)
             for next in after[station] ?? [] {
                 before[next, default: 0] -= 1
                 if before[next] == 0 { ready.append(next) }
             }
         }
-        let left = after.keys.filter { !order.contains($0) }.sorted { distance($0) < distance($1) }
+        let left = after.keys.filter { !placed.contains($0) }.sorted { distance($0) < distance($1) }
         return order + left
     }
 }
