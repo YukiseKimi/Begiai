@@ -49,6 +49,64 @@ struct BundleBuilderTests {
         #expect(Set(timetable.lines.map(\.name)) == ["Alpha – Charlie", "Alpha – Bravo"])
     }
 
+    @Test func twoRoutesBetweenTheSameEndsAreTwoLinesNamedApart() throws {
+        // Alpha to Charlie straight, and round through Delta, 22 km to the north: as Vilnius to
+        // Riga through Šiauliai, and through Daugavpils.
+        let feed = try SmallFeed(
+            trips: [
+                .init(id: "90_straight", stops: [("A", "08:00:00"), ("B", "08:05:00"), ("E", "08:07:00"), ("C", "08:10:00")]),
+                .init(id: "90_round", stops: [("A", "09:00:00"), ("D", "09:20:00"), ("C", "09:40:00")], shape: "sh2"),
+            ],
+            stops: ["D,Delta,55.2,24.05", "E,Echo,55.0,24.075"],
+            shapes: SmallFeed.track("sh2", through: [(55.0, 24.0), (55.2, 24.05), (55.0, 24.1)])
+        ).write()
+        let (timetable, _) = try BundleBuilder().build(feed: feed, feedDate: 20_261_117)
+        let lineOf = Dictionary(uniqueKeysWithValues: timetable.trips.map { ($0.id, timetable.lines[$0.line].name) })
+        #expect(lineOf == ["90_straight": "Alpha – Charlie", "90_round": "Alpha – Delta – Charlie"])
+    }
+
+    @Test func aRoundRouteWithNoStationOfItsOwnStillGetsANameOfItsOwn() throws {
+        // The round trip stops nowhere between the ends, so its hops are as short as the straight
+        // line's, and it comes first in the feed; the straight line still keeps the plain name.
+        let feed = try SmallFeed(
+            trips: [
+                .init(id: "90_round", stops: [("A", "09:00:00"), ("C", "09:40:00")], shape: "sh2"),
+                .init(id: "90_straight", stops: [("A", "08:00:00"), ("B", "08:05:00"), ("C", "08:10:00")]),
+            ],
+            shapes: SmallFeed.track("sh2", through: [(55.0, 24.0), (55.2, 24.05), (55.0, 24.1)])
+        ).write()
+        let (timetable, _) = try BundleBuilder().build(feed: feed, feedDate: 20_261_117)
+        let lineOf = Dictionary(uniqueKeysWithValues: timetable.trips.map { ($0.id, timetable.lines[$0.line].name) })
+        #expect(lineOf == ["90_straight": "Alpha – Charlie", "90_round": "Alpha – Charlie (2)"])
+    }
+
+    @Test func anExpressThatSkipsStopsStaysOnTheLineOfItsTrack() throws {
+        let feed = try SmallFeed(
+            trips: [
+                .init(id: "90_stopping", stops: [("A", "08:00:00"), ("B", "08:05:00"), ("C", "08:10:00")]),
+                .init(id: "90_express", stops: [("A", "09:00:00"), ("C", "09:08:00")], shape: "sh2"),
+            ],
+            shapes: SmallFeed.track("sh2", through: [(55.0, 24.0), (55.0, 24.1)])
+        ).write()
+        let (timetable, _) = try BundleBuilder().build(feed: feed, feedDate: 20_261_117)
+        #expect(timetable.lines.map(\.name) == ["Alpha – Charlie"])
+        #expect(Set(timetable.trips.map(\.line)) == [0])
+    }
+
+    @Test(arguments: [
+        ("Rīgas Centrālā stacija", 56.9464, 24.1229, true),
+        ("Daugavpils", 55.8750, 26.5277, true),
+        ("Turmantas", 55.6995, 26.4654, false),
+    ])
+    func aLineIsInternationalWhenOneOfItsStationsIsAbroad(name: String, latitude: Double, longitude: Double, abroad: Bool) throws {
+        let feed = try SmallFeed(
+            trips: [.init(id: "90_out", stops: [("A", "08:00:00"), ("X", "12:00:00")])],
+            stops: ["X,\(name),\(latitude),\(longitude)"]
+        ).write()
+        let (timetable, _) = try BundleBuilder().build(feed: feed, feedDate: 20_261_117)
+        #expect(timetable.lines.map(\.international) == [abroad])
+    }
+
     @Test func aTripThatRunsAgainstItsShapeStillBuilds() throws {
         let feed = try SmallFeed(trips: [
             .init(id: "90_back", stops: [("C", "08:00:00"), ("A", "08:10:00")])
@@ -103,9 +161,29 @@ struct SmallFeed {
     struct Trip {
         let id: String
         let stops: [(String, String)]
+        var shape = "sh1"
     }
 
     let trips: [Trip]
+    /// More rows of stops.txt and shapes.txt, beside Alpha, Bravo, Charlie and the shape sh1 through them.
+    var stops: [String] = []
+    var shapes: [String] = []
+
+    /// The rows of shapes.txt for a shape through `points`, each a latitude and a longitude, in
+    /// ten steps from each point to the next.
+    static func track(_ id: String, through points: [(Double, Double)]) -> [String] {
+        var steps: [(Double, Double)] = []
+        for (a, b) in zip(points, points.dropFirst()) {
+            for step in 0..<10 {
+                let t = Double(step) / 10
+                steps.append((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
+            }
+        }
+        steps += points.suffix(1)
+        return steps.enumerated().map { index, point in
+            "\(id),\(index),\(String(format: "%.4f", point.0)),\(String(format: "%.4f", point.1))"
+        }
+    }
 
     func write() throws -> URL {
         let folder = try #require(TestWorld.current).folder.appending(path: "feed", directoryHint: .isDirectory)
@@ -113,7 +191,7 @@ struct SmallFeed {
         let files: [String: [String]] = [
             "routes.txt": ["agency_id,route_id,route_short_name,route_type", "90,90_r,833,2", "7,7_bus,M1,3"],
             "trips.txt": ["route_id,service_id,trip_id,shape_id"]
-                + trips.map { "90_r,s1,\($0.id),sh1" } + ["7_bus,s1,7_t,sh1"],
+                + trips.map { "90_r,s1,\($0.id),\($0.shape)" } + ["7_bus,s1,7_t,sh1"],
             "stop_times.txt": ["trip_id,stop_id,arrival_time,departure_time,stop_sequence"]
                 + trips.flatMap { trip in
                     trip.stops.enumerated().map { "\(trip.id),\($1.0),\($1.1),\($1.1),\($0 + 1)" }
@@ -121,9 +199,9 @@ struct SmallFeed {
             "stops.txt": [
                 "stop_id,stop_name,stop_lat,stop_lon",
                 "A,Alpha,55.0,24.00", "B,Bravo,55.0,24.05", "C,Charlie,55.0,24.10",
-            ],
+            ] + stops,
             "shapes.txt": ["shape_id,shape_pt_sequence,shape_pt_lat,shape_pt_lon"]
-                + (0...20).map { "sh1,\($0),55.0,\(String(format: "%.3f", 24.0 + Double($0) * 0.005))" },
+                + (0...20).map { "sh1,\($0),55.0,\(String(format: "%.3f", 24.0 + Double($0) * 0.005))" } + shapes,
             "calendar.txt": [
                 "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date",
                 "s1,1,1,1,1,1,0,0,20261101,20270630",
