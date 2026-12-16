@@ -28,7 +28,18 @@ public struct BundleBuilder {
     public var agency = "90"
     public var simplifyTolerance = 25.0
     public var fastSectionSpeed = 160.0 / 3.6
-    public var internationalStations: Set<String> = ["Rīgas Centrālā stacija"]
+    /// How far, in metres, a trip's track may lie from a line's track and still be on that line.
+    /// Two routes between the same stations, such as Vilnius to Riga through Šiauliai and
+    /// through Daugavpils, are tens of kilometres apart.
+    public var sameTrack = 1_000.0
+    /// Stations abroad that lie inside the box around Lithuania, so that their place alone does
+    /// not show it. A station outside the box is abroad anyway. The feed may give Daugavpils its
+    /// Latvian or its Lithuanian name.
+    public var stationsAbroad: Set<String> = ["Daugavpils", "Daugpilis"]
+
+    /// The box that holds Lithuania, from its southmost to its northmost point, and from its
+    /// westmost to its eastmost.
+    static let lithuania = (latitude: 53.89...56.46, longitude: 20.93...26.84)
 
     public init() {}
 
@@ -52,18 +63,24 @@ public struct BundleBuilder {
         let shapeIDs = orderedUnique(gtfsTrips.map(\.shape))
         let rawShapes = try readShapes(folder, ids: Set(shapeIDs))
         let shapeIndex = Dictionary(uniqueKeysWithValues: shapeIDs.enumerated().map { ($1, $0) })
-        var fullShapes: [(points: [Coordinate], metres: [Double])] = []
+        var fullShapes: [Track] = []
         for id in shapeIDs {
             guard let points = rawShapes[id], points.count >= 2 else { throw BundleError.missingShape(id) }
             fullShapes.append((points, Geometry.cumulativeMetres(points)))
         }
+        let simplified: [Track] = fullShapes.map { shape in
+            let kept = Geometry.simplify(shape.points, tolerance: simplifyTolerance)
+            return (kept.map { shape.points[$0] }, kept.map { shape.metres[$0] })
+        }
+        let track = TrackCheck(full: fullShapes, coarse: simplified, tolerance: sameTrack)
 
         let serviceIDs = orderedUnique(gtfsTrips.map(\.service))
         let services = try readServices(folder, ids: serviceIDs)
         let serviceIndex = Dictionary(uniqueKeysWithValues: serviceIDs.enumerated().map { ($1, $0) })
 
         var lines: [Line] = []
-        var lineIndex: [Set<Int>: Int] = [:]
+        var lineRuns: [Run] = []
+        var linesByEnds: [Set<Int>: [Int]] = [:]
         let tripCountAt = Dictionary(gtfsTrips.flatMap { stopTimes[$0.id]!.map { (stationIndex[$0.stop]!, 1) } }, uniquingKeysWith: +)
 
         var trips: [Trip] = []
@@ -82,20 +99,24 @@ public struct BundleBuilder {
             flagFastSections(tripStops, trip: gtfs, stations: stations, report: &report)
 
             let ends = Set([tripStops.first!.station, tripStops.last!.station])
+            let run = Run(
+                shape: shapeIndex[gtfs.shape]!, from: tripStops.first!.metres, to: tripStops.last!.metres,
+                stops: tripStops.map { stations[$0.station].coordinate })
             let line: Int
-            if let known = lineIndex[ends] {
+            if let known = linesByEnds[ends, default: []].first(where: { track.same(run, lineRuns[$0]) }) {
                 line = known
             } else {
                 let ordered = ends.sorted { (tripCountAt[$0] ?? 0, stations[$1].name) > (tripCountAt[$1] ?? 0, stations[$0].name) }
                 let names = ordered.map { stations[$0].name }
                 line = lines.count
-                lineIndex[ends] = line
+                linesByEnds[ends, default: []].append(line)
+                lineRuns.append(run)
                 lines.append(
                     Line(
                         name: names.joined(separator: " – "), ends: ordered,
                         international: false))
             }
-            if tripStops.contains(where: { internationalStations.contains(stations[$0.station].name) }) {
+            if tripStops.contains(where: { isAbroad(stations[$0.station]) }) {
                 lines[line].international = true
             }
             trips.append(
@@ -104,13 +125,11 @@ public struct BundleBuilder {
                     service: serviceIndex[gtfs.service]!, stops: tripStops))
         }
 
-        (lines, trips) = mergeShortTurns(lines: lines, trips: trips)
+        (lines, trips) = mergeShortTurns(lines: lines, trips: trips, runs: lineRuns, track: track)
+        nameApartTheRoutesThatShareEnds(&lines, trips: trips, stations: stations)
 
-        let shapes = fullShapes.map { shape in
-            Shape(
-                points: Geometry.simplify(shape.points, tolerance: simplifyTolerance).map {
-                    ShapePoint(coordinate: shape.points[$0], metres: shape.metres[$0])
-                })
+        let shapes = simplified.map { shape in
+            Shape(points: zip(shape.points, shape.metres).map { ShapePoint(coordinate: $0, metres: $1) })
         }
         let timetable = Timetable(
             feedDate: feedDate, stations: stations, lines: lines, shapes: shapes,
@@ -239,14 +258,121 @@ public struct BundleBuilder {
         }
     }
 
-    private func mergeShortTurns(lines: [Line], trips: [Trip]) -> ([Line], [Trip]) {
+    /// A shape's points, and each point's distance along it in metres.
+    private typealias Track = (points: [Coordinate], metres: [Double])
+
+    /// The stretch of a shape that a trip runs, from its first stop to its last, and its stops.
+    private struct Run {
+        let shape: Int
+        let from: Double
+        let to: Double
+        let stops: [Coordinate]
+    }
+
+    /// Tells whether trips run on the same track.
+    private struct TrackCheck {
+        let full: [Track]
+        let coarse: [Track]
+        let tolerance: Double
+        /// The metres between two points checked along a stretch of track.
+        let spacing = 2_000.0
+
+        /// Whether `run` lies along the shape `other`: each of its stops, and a point every
+        /// `spacing` metres along its stretch of track, is within `tolerance` of that shape. A
+        /// trip that runs against its shape has its stretch at one place, so its stops count.
+        func lies(_ run: Run, along other: Int) -> Bool {
+            if run.shape == other { return true }
+            let shape = full[run.shape]
+            var points = run.stops
+            var index = 1
+            var position = min(run.from, run.to)
+            while position <= max(run.from, run.to) {
+                while index < shape.metres.count - 1, shape.metres[index] < position { index += 1 }
+                let (a, b) = (shape.metres[index - 1], shape.metres[index])
+                let t = b > a ? min(max((position - a) / (b - a), 0), 1) : 0
+                let (p, q) = (shape.points[index - 1], shape.points[index])
+                points.append(
+                    Coordinate(
+                        latitude: p.latitude + (q.latitude - p.latitude) * t,
+                        longitude: p.longitude + (q.longitude - p.longitude) * t))
+                position += spacing
+            }
+            let target = coarse[other]
+            return points.allSatisfy {
+                Geometry.project($0, onto: target.points, metres: target.metres, from: 0).offTrack <= tolerance
+            }
+        }
+
+        /// Whether two runs lie along each other's shapes, so that neither leaves the other's track.
+        func same(_ a: Run, _ b: Run) -> Bool { lies(a, along: b.shape) && lies(b, along: a.shape) }
+    }
+
+    private func isAbroad(_ station: Station) -> Bool {
+        stationsAbroad.contains(station.name)
+            || !Self.lithuania.latitude.contains(station.coordinate.latitude)
+            || !Self.lithuania.longitude.contains(station.coordinate.longitude)
+    }
+
+    /// Lines that share both ends but run on different tracks would all have the same name, and
+    /// the app finds a starred or chosen line by its name. The one with the shortest track between
+    /// its ends keeps the name; each other one gets the station of its own that lies farthest
+    /// from the stations of the others: "Vilnius – Daugavpils – Rīgas Centrālā stacija" beside
+    /// "Vilnius – Rīgas Centrālā stacija". A line with no station of its own gets a number.
+    private func nameApartTheRoutesThatShareEnds(_ lines: inout [Line], trips: [Trip], stations: [Station]) {
+        func distance(_ a: Int, _ b: Int) -> Double {
+            LocalPlane.lithuania.distance(stations[a].coordinate, stations[b].coordinate)
+        }
+        // A trip's length is its track, or the straight hops between its stops where its stops
+        // lie against its shape; a track is never shorter than those hops.
+        func length(_ trip: Trip) -> Double {
+            let hops = zip(trip.stops, trip.stops.dropFirst()).reduce(0) { $0 + distance($1.0.station, $1.1.station) }
+            return max(abs(trip.stops.last!.metres - trip.stops.first!.metres), hops)
+        }
+        let groups = Dictionary(grouping: lines.indices) { Set(lines[$0].ends) }.values.filter { $0.count > 1 }
+        for group in groups {
+            let ends = Set(lines[group[0]].ends)
+            let served = group.map { line in Set(trips.filter { $0.line == line }.flatMap { $0.stops.map(\.station) }) }
+            let way = group.map { line in
+                trips.filter { $0.line == line && Set([$0.stops.first!.station, $0.stops.last!.station]) == ends }
+                    .map(length).min() ?? .infinity
+            }
+            let shortest = group.indices.min { (way[$0], $0) < (way[$1], $1) }!
+            var taken: Set<String> = [lines[group[shortest]].name]
+            var number = 1
+            for position in group.indices where position != shortest {
+                let line = group[position]
+                let others = group.indices.filter { $0 != position }.reduce(into: Set<Int>()) { $0.formUnion(served[$1]) }
+                let reach = { (station: Int) in others.map { distance(station, $0) }.min() ?? 0 }
+                let own = served[position].subtracting(others).map { (station: $0, reach: reach($0)) }
+                var name = lines[line].name
+                if let via = own.max(by: { ($0.reach, stations[$1.station].name) < ($1.reach, stations[$0.station].name) }) {
+                    let ends = lines[line].ends
+                    name = [ends[0], via.station, ends[ends.count - 1]].map { stations[$0].name }.joined(separator: " – ")
+                }
+                var unique = name
+                while taken.contains(unique) {
+                    number += 1
+                    unique = "\(name) (\(number))"
+                }
+                taken.insert(unique)
+                lines[line].name = unique
+            }
+        }
+    }
+
+    /// Moves the trips of a rare short line, whose ends both lie on a longer line's track, onto
+    /// that longer line.
+    private func mergeShortTurns(lines: [Line], trips: [Trip], runs lineRuns: [Run], track: TrackCheck) -> ([Line], [Trip]) {
         let paths = trips.map { Set($0.stops.map(\.station)) }
         let span = Dictionary(trips.map { ($0.line, $0.stops.count) }, uniquingKeysWith: max)
         let count = Dictionary(trips.map { ($0.line, 1) }, uniquingKeysWith: +)
         var target = Array(lines.indices)
         for (index, line) in lines.enumerated() {
             let covering = trips.indices
-                .filter { trips[$0].line != index && paths[$0].isSuperset(of: line.ends) }
+                .filter {
+                    trips[$0].line != index && paths[$0].isSuperset(of: line.ends)
+                        && track.lies(lineRuns[index], along: trips[$0].shape)
+                }
                 .map { trips[$0].line }
             if let longest = covering.max(by: { (span[$0] ?? 0, $1) < (span[$1] ?? 0, $0) }),
                 (span[longest] ?? 0) > (span[index] ?? 0),
