@@ -11,8 +11,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: timetable
@@ -22,17 +20,29 @@ jobs:
   bundle:
     runs-on: macos-26
     timeout-minutes: 30
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the bundle and its manifest
         run: script/bundle.sh site
       - name: Add the support and privacy pages
         run: cp Pages/*.html Pages/*.css site/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+
+  # Publishing in a job of its own, after the upload, is how actions/deploy-pages asks to be
+  # used. In the same job it sometimes found no artifact just after the upload, and a re-run of
+  # that job uploaded a second one. Now "Re-run failed jobs" runs only this job.
+  deploy:
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -68,9 +68,10 @@ In a `TimelineView`, start the schedule from a fixed date, not `.now`, and key a
 `context.date`, not on a clock read in `body`: otherwise each redraw sets off the next. The sealed
 launch's pinned clock hides this; a journey with `speed: 1` shows it.
 
-When the Timetable workflow fails at the Pages publish step, start a new run
-(`gh workflow run timetable.yml`), not a re-run: a re-run uploads a second `github-pages`
-artifact, and the publish step then stops on "Multiple artifacts".
+When the Timetable workflow fails in its `deploy` job, re-run only the failed job
+(`gh run rerun <id> --failed`). Re-running the `bundle` job uploads a second `github-pages`
+artifact, and `deploy` then stops on "Multiple artifacts": start a new run instead
+(`gh workflow run timetable.yml`).
 
 ## Release
 
