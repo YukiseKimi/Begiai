@@ -1,0 +1,6 @@
+{
+  "verify": {
+    "test": "script/test.sh check",
+    "timeout": 1500
+  }
+}
