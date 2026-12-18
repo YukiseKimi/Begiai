@@ -27,7 +27,19 @@ a finding.
 - **Accessibility**: VoiceOver labels, Dynamic Type, identifiers from `A11yID.swift` only
 - **Text**: every user-facing string in `Localizable.xcstrings`
 - **Tests**: new logic has a unit test, a new user flow has a journey, tests check behaviour,
-  not implementation
+  not implementation. Also:
+  - each new test was seen failing once (before the fix, or with the code broken on purpose);
+  - failure messages give the expected and the actual value, not just "failed";
+  - journeys wait for a condition (`waitForExistence`, a predicate), never a fixed wait (`sleep`,
+    or `XCTWaiter.wait` on an expectation nothing fulfils); the screenshot and recording takes
+    (`StoreShotsJourney`, `LiveActivityShots`) pause for animations on purpose;
+  - a journey changed to make it pass needs a reason: journeys are the contract, the app changes;
+  - a flaky test is a bug: fix it with `/fix-bug`, never pass it by re-running.
+- **Time math** (summer-time changes in Vilnius, trips over midnight, positions between
+  stations): besides examples, a Swift Testing test with `arguments:` over many generated times
+  checks a rule that always holds, such as "a train's position never goes backwards" or
+  "a train leaves a station no earlier than it arrives there, and reaches the next station no
+  earlier than it left the last one". No property-testing package: generate the cases in the test.
 - **Release safety**: the sealed launch and other test seams stay Debug-only
 - **The project file** changed only through `xcrun xcodeproj`; no `research/`, `xcuserdata/`,
   build output, `.xcresult` or secrets in the change

@@ -16,7 +16,8 @@
       "Edit(/script/test.sh)",
       "Edit(/.github/workflows/**)",
       "Edit(/.claude/agents/review.md)",
-      "Edit(/REVIEW.md)"
+      "Edit(/REVIEW.md)",
+      "Edit(/BegiaiUITests/*Journey.swift)"
     ]
   }
 }

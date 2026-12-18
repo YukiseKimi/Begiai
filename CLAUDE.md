@@ -45,7 +45,9 @@ The sealed launch (`--sealed --reset --now <ISO time>`) works only when the Info
 
 Another session may be running journeys. `script/test.sh` then prints `BUSY test run <pid>`
 and runs nothing: wait for that run (if a loop of groups started it, wait for the loop), never
-stop it. A `BUSY` from the stop hook is not a failure either: wait, then stop again. To check a journey for flakiness, use `/journey-repeat`.
+stop it. The stop hook runs format, the a11y check and unit (`.claude/workflow.json`); the build waits
+for `check` before a commit. A `BUSY` from the stop hook is not a failure either: wait, then
+stop again. To check a journey for flakiness, use `/journey-repeat`.
 
 ## Conventions
 

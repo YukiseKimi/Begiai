@@ -44,6 +44,8 @@ screenshots. A step you could not do is reported as not done, with the reason.
    `xcrun simctl ui "$SIM" appearance light`.
 6. **Report**: the commit you built, the launch line, each step with its screenshot, and what the
    failing case showed. Send the screenshots to the user.
+7. **Turn hand checks into tests**: for each thing you checked by hand that a unit test or a
+   journey could check, propose that test (the file, and what it asserts).
 
 The unit, build and journey lanes are still the gate (`script/test.sh check`, then the journeys
 of the touched areas). This skill adds the proof that a person would see the change.
