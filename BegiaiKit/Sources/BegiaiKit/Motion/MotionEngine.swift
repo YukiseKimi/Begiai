@@ -83,8 +83,10 @@ public struct MotionEngine: Sendable {
 
     public func trains(at date: Date) -> [TrainState] {
         let (yesterday, today) = days.todayAndYesterday(at: date, in: timetable)
+        var serviceDays = [yesterday, today]
+        if date >= today.nextZero { serviceDays.append(day(today.date.adding(days: 1))) }
         var states: [TrainState] = []
-        for serviceDay in [yesterday, today] {
+        for serviceDay in serviceDays {
             let seconds = date.timeIntervalSince(serviceDay.zero)
             for index in serviceDay.trips {
                 let window = tripWindows[index]

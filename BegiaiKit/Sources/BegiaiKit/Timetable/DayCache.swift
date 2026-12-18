@@ -7,6 +7,9 @@ struct ServiceDay: Sendable {
     let midnight: Date
     let nextMidnight: Date
     let zero: Date
+    /// When the next service day's timetable starts: before `nextMidnight` on the night the
+    /// clocks go forward, when noon less 12 hours is 23:00.
+    let nextZero: Date
     let trips: [Int]
     let tripSet: Set<Int>
     let tripsPerLine: [Int]
@@ -44,9 +47,11 @@ final class DayCache: Sendable {
             perLine[timetable.trips[trip].line] += 1
         }
         let midnight = date.midnight
-        let nextMidnight = date.adding(days: 1).midnight
+        let next = date.adding(days: 1)
+        let nextMidnight = next.midnight
         let built = ServiceDay(
-            date: date, midnight: midnight, nextMidnight: nextMidnight, zero: date.timetableZero, trips: trips,
+            date: date, midnight: midnight, nextMidnight: nextMidnight, zero: date.timetableZero,
+            nextZero: next.timetableZero, trips: trips,
             tripSet: Set(trips), tripsPerLine: perLine)
         return storage.withLock { state in
             if let index = state.days.firstIndex(where: { $0.date == date }) {
