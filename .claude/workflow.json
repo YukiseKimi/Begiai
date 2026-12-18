@@ -1,0 +1,6 @@
+{
+  "verify": {
+    "test": "script/test.sh format && script/test.sh a11y --check && script/test.sh unit",
+    "timeout": 300
+  }
+}
