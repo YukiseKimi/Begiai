@@ -69,7 +69,6 @@ private struct LinesHeader: View {
             }
             // At night, with no trains, the field still finds a station's first trains.
             StationSearchField(query: query, focused: focused)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .padding(.horizontal)
             // A Small panel keeps the count and the field; the filter needs room for the lines,
             // and goes while the field searches, as it filters lines, not stations.

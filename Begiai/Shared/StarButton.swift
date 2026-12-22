@@ -17,7 +17,7 @@ struct StarButton: View {
             modelContext.toggleStarOrRollBack(kind, name: name, at: time.now)
         } label: {
             Image(systemName: starred ? "star.fill" : "star")
-                .foregroundStyle(starred ? .yellow : .secondary)
+                .foregroundStyle(starred ? .yellow : .quietText)
                 // At least 44 points, and as large as the symbol at large text sizes; the whole
                 // frame takes the tap, not only the symbol.
                 .frame(minWidth: 44, minHeight: 44)

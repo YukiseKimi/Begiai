@@ -120,17 +120,18 @@ struct MapScreen {
     }
 
     /// The trains above the panel that a tap opens: moving, so the tap opens the train and
-    /// not its station, and clear of every station marker. Read from one snapshot (1 IPC).
+    /// not its station, and clear of every station marker, and of every standing train, which
+    /// covers its station's ring. Read from one snapshot (1 IPC).
     private func movingTrainsAboveThePanel(file: StaticString, line: UInt) -> [TrainMark] {
         journey.wait(for: journey.element(A11yID.Map.train), "a train", on: "Map", file: file, line: line)
         let sight = mapInSight(file: file, line: line)
         let nodes = journey.snapshotElements(identifiers: [A11yID.Map.train, A11yID.Map.station])
-        let stations = nodes.filter { $0.identifier == A11yID.Map.station }.map(\.frame)
+        let stations = nodes.filter { $0.identifier == A11yID.Map.station || Self.standsAt(node: $0) != nil }.map(\.frame)
         return nodes.compactMap { node -> TrainMark? in
             guard node.identifier == A11yID.Map.train,
                 !node.frame.isEmpty,
                 sight.contains(centre(of: node.frame)),
-                (node.value as? String) != Self.standing,
+                Self.standsAt(node: node) == nil,
                 stations.allSatisfy({ !$0.intersects(node.frame) })
             else { return nil }
             return TrainMark(label: node.label, frame: node.frame)
@@ -149,22 +150,28 @@ struct MapScreen {
         return String(label[range.upperBound..<end.lowerBound])
     }
 
-    /// The VoiceOver value of a train that stands at a station.
-    static let standing = "Standing at a station"
+    /// The station a train stands at, from its VoiceOver value “Standing at Vilnius”; nil while
+    /// it runs. The station's own marker under the train is hidden from VoiceOver.
+    static func standsAt(value: Any?) -> String? {
+        guard let value = value as? String, value.hasPrefix(standingPrefix) else { return nil }
+        return String(value.dropFirst(standingPrefix.count))
+    }
 
-    /// Opens a train that stands at a big station at country zoom. A tap on its centre opens the
+    private static func standsAt(node: XCUIElementSnapshot) -> String? {
+        node.identifier == A11yID.Map.train ? standsAt(value: node.value) : nil
+    }
+
+    private static let standingPrefix = "Standing at "
+
+    /// Opens a train that stands at a station at country zoom. A tap on its centre opens the
     /// station, so the tap goes on the train beyond its station ring. Tries each such train.
     /// Returns the station's name, or nil when no train stands at a station.
     func openTrainStandingAtAStation(file: StaticString = #filePath, line: UInt = #line) -> String? {
         journey.wait(for: journey.element(A11yID.Map.train), "a train", on: "Map", file: file, line: line)
         let sight = mapInSight(file: file, line: line)
-        let stations = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.station).allElementsBoundByIndex
-            .map(\.frame)
         let trains = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.train).allElementsBoundByIndex
-            .filter { ($0.value as? String) == Self.standing }
-            .map(\.frame).filter { train in
-                sight.contains(centre(of: train)) && stations.contains { $0.contains(CGPoint(x: train.midX, y: train.midY)) }
-            }
+            .filter { Self.standsAt(value: $0.value) != nil }
+            .map(\.frame).filter { sight.contains(centre(of: $0)) }
         let page = TrainScreen(journey: journey)
         for train in trains {
             // On the train beyond its station ring: past the ring radius (8 points at city zoom, 6 at
@@ -411,28 +418,28 @@ struct MapScreen {
         return name
     }
 
-    /// Taps the centre of a station ring that a train covers, and returns the station's name,
-    /// or nil when no train covers a station above the panel.
+    /// Taps the centre of a station ring that a standing train covers, and returns the station's
+    /// name, read from the train, or nil when no train stands at a station above the panel.
     func openStationUnderATrain(file: StaticString = #filePath, line: UInt = #line) -> String? {
-        journey.wait(for: journey.element(A11yID.Map.station), "a station", on: "Map", file: file, line: line)
+        journey.wait(for: journey.element(A11yID.Map.train), "a train", on: "Map", file: file, line: line)
         let sight = mapInSight(file: file, line: line)
         let trains = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.train).allElementsBoundByIndex
-            .map { (frame: $0.frame, standing: ($0.value as? String) == Self.standing) }
-        let stations = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.station).allElementsBoundByIndex
-        // A ring that only standing trains cover, each centred on it, so whichever one takes
-        // the tap, the tap is on its station ring.
+            .map { (frame: $0.frame, station: Self.standsAt(value: $0.value)) }
+        // A ring that only trains standing at that station cover, each centred on it, so
+        // whichever one takes the tap, the tap is on its station ring.
         guard
-            let station = stations.first(where: { station in
-                let centre = CGPoint(x: station.frame.midX, y: station.frame.midY)
-                let over = trains.filter { $0.frame.contains(centre) }
-                return sight.contains(centre) && !over.isEmpty
+            let standing = trains.first(where: { candidate in
+                guard let station = candidate.station else { return false }
+                let middle = centre(of: candidate.frame)
+                let over = trains.filter { $0.frame.contains(middle) }
+                return sight.contains(middle)
                     && over.allSatisfy { train in
-                        train.standing && hypot(train.frame.midX - centre.x, train.frame.midY - centre.y) < 4
+                        train.station == station && hypot(train.frame.midX - middle.x, train.frame.midY - middle.y) < 4
                     }
-            })
+            }),
+            let name = standing.station
         else { return nil }
-        let name = station.label
-        journey.spot(CGPoint(x: station.frame.midX, y: station.frame.midY)).tap()
+        journey.spot(centre(of: standing.frame)).tap()
         return name
     }
 

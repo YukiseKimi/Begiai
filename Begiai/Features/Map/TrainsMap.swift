@@ -82,6 +82,11 @@ struct TrainsMap: View {
 
     var body: some View {
         let cityZoom = trains.cityZoom
+        // At country zoom a train standing at a station draws its ring, and a tap on that ring
+        // opens the station, so the station's own marker goes. Under the train its tap area
+        // would be the ring alone, too small for a finger or VoiceOver, and a larger one would
+        // take the taps around the train: MapKit gives a touch to the annotation whose frame
+        // holds it.
         let underTrains = cityZoom ? Set<Int>() : trains.standingStations
         let open = MapOpener(selection: $selection, panelHeight: $panelHeight)
         MapReader { proxy in
@@ -91,11 +96,11 @@ struct TrainsMap: View {
                     MapPolyline(coordinates: stripe.coordinates)
                         .stroke(stripe.color, style: stripe.style)
                 }
-                ForEach(canvas.visibleStations) { item in
+                ForEach(canvas.visibleStations.filter { !underTrains.contains($0.index) }) { item in
                     Annotation("", coordinate: item.station.coordinate.location, anchor: .center) {
                         StationMarker(
                             name: item.station.name, station: item.index, chosen: selection == .station(item.index),
-                            compact: !cityZoom, underTrain: underTrains.contains(item.index), open: open)
+                            compact: !cityZoom, open: open)
                     }
                     .annotationTitles(.hidden)
                 }
@@ -464,7 +469,7 @@ private struct MapTrain: View {
     var body: some View {
         TrainCapsule(
             color: look.color, heading: look.heading, destination: look.destination, atStation: look.standingAt != nil,
-            chosen: look.chosen, compact: compact
+            stationName: look.standingName, chosen: look.chosen, compact: compact
         )
         .onTapGesture(coordinateSpace: .local) { point in
             // The same scale as the marker is drawn at, smaller at country zoom.

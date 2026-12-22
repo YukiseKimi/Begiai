@@ -83,6 +83,9 @@ struct LinePanel<Header: View, Content: View>: View {
                 .contentShape(.rect)
                 .gesture(resize)
             content
+                // Off the safe area's edge, which the panel stands on: a list that touches it
+                // reaches past the panel, under the tab bar, where its rows are cut away unseen.
+                .padding(.bottom, 8)
         }
         .frame(height: min(total, max(80, height.points(in: total, peek: peekHeight) - drag)), alignment: .top)
         // With Reduce Motion the panel lands at once when the finger lifts.

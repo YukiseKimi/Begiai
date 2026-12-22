@@ -25,6 +25,9 @@ struct MapTab: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var panelHeight: PanelHeight = .half
     @State private var panelTotal: CGFloat = 700
+    /// What stands under the panel, such as the tab bar: the map runs under it, so the map keeps
+    /// it clear too, and MapKit's Legal link shows above the panel.
+    @State private var panelBase: CGFloat = 0
     @State private var filter: LineFilter = .all
     @State private var position: MapCameraPosition = .region(.lithuania)
     @State private var query = StationQuery()
@@ -69,7 +72,15 @@ struct MapTab: View {
                         following: $following, keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight,
                         locationNote: $locationNote,
                         insets: EdgeInsets(
-                            top: 0, leading: 0, bottom: store.state == .ready ? panelHeight.points(in: panelTotal) : 0, trailing: 0))
+                            top: 0, leading: 0, bottom: store.state == .ready ? panelHeight.points(in: panelTotal) + panelBase : 0,
+                            trailing: 0)
+                    )
+                    // The map runs under the safe area, so the panel's height counts from above it.
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.safeAreaInsets.bottom
+                    } action: {
+                        if panelBase != $0 { panelBase = $0 }
+                    }
                     if store.state == .ready, let engine = store.engine, let now = trains.now {
                         GeometryReader { proxy in
                             // The panel's heights are shares of this height, which its drag needs

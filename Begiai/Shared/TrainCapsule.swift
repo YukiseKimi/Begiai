@@ -6,6 +6,8 @@ struct TrainCapsule: View {
     let heading: Double
     let destination: String?
     let atStation: Bool
+    /// The station the train stands at, which VoiceOver names: its marker under the train is hidden.
+    var stationName: String?
     var chosen = false
     /// At country zoom: a smaller marker with no glow.
     var compact = false
@@ -31,8 +33,13 @@ struct TrainCapsule: View {
         TrainSymbol(color: color, heading: heading, atStation: atStation, chosen: chosen, compact: compact, size: size, scale: scale)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(.mapTrainLabel(station: destination ?? "")))
-            .accessibilityValue(atStation ? Text(.mapTrainStanding) : Text(verbatim: ""))
+            .accessibilityValue(standingValue)
             .accessibilityIdentifier(A11yID.Map.train)
+    }
+
+    private var standingValue: Text {
+        guard atStation else { return Text(verbatim: "") }
+        return stationName.map { Text(.mapTrainStandingAt(station: $0)) } ?? Text(.mapTrainStanding)
     }
 }
 
