@@ -3,28 +3,66 @@ import XCTest
 /// Accessibility audits, Dynamic Type XXXL, High Contrast, Lithuanian locale, and error-state
 /// smoke checks across the main screens.
 final class AccessibilityAndErrorJourney: JourneyCase {
+    // One audit per screen: a journey stops at its first failure, so in one test an issue on the
+    // map would hide the train page and the board.
+
     @MainActor
-    func testAccessibilityAuditAndLargeTextAndHighContrast() throws {
+    func testTheMapPassesTheAuditAtTheLargestText() throws {
         let journey = JourneyApp()
         journey.launch(.map, largeText: true)
+        MapScreen(journey: journey).expectLines()
+        // What the audit reads as text in the picture is a test of its own, below.
+        try audit(journey, for: XCUIAccessibilityAuditType.all.subtracting([.elementDetection, .textClipped]))
+        // At full height the panel shows whole lines, and covers most of the map.
+        journey.wait(for: journey.element(A11yID.Map.panel), "the panel's handle", on: "Map").tap()
+        try audit(journey)
+    }
 
-        let map = MapScreen(journey: journey)
-        map.expectLines()
-        try journey.app.performAccessibilityAudit(Self.mapKitOwns)
+    /// Red on purpose: the audit reads MapKit's place names in the map's picture as text that
+    /// VoiceOver can't reach. It names no element for them, so nothing tells them from the app's
+    /// own text, and a filter would hide a real issue too. They go when the map has no names.
+    @MainActor
+    func testTheMapHasNoTextOutOfVoiceOversReach() throws {
+        let journey = JourneyApp()
+        journey.launch(.map, largeText: true)
+        MapScreen(journey: journey).expectLines()
+        try audit(journey, for: [.elementDetection, .textClipped])
+    }
 
-        // Open a train page and verify accessibility at XXXL text size.
-        let destination = map.openFirstTrain()
-        let train = TrainScreen(journey: journey)
-        train.expectTrain(to: destination)
-        try journey.app.performAccessibilityAudit(Self.mapKitOwns)
+    @MainActor
+    func testATrainPagePassesTheAuditAtTheLargestText() throws {
+        let journey = JourneyApp()
+        journey.launch(.map, largeText: true)
+        MapScreen(journey: journey).openFirstTrain()
+        journey.wait(for: journey.element(A11yID.Train.title), "the train's title", on: "Train")
+        try audit(journey)
+    }
 
-        // Open its station board and verify accessibility at XXXL text size.
-        let station = train.openPlace()
+    @MainActor
+    func testTheStopsAreInReachAtTheLargestText() throws {
+        let journey = JourneyApp()
+        journey.launch(.map, largeText: true)
+        let destination = MapScreen(journey: journey).openFirstTrain()
+        TrainScreen(journey: journey).expectTrain(to: destination)
+        try audit(journey)
+    }
+
+    @MainActor
+    func testABoardPassesTheAuditAtTheLargestTextAndHighContrastTurnsOn() throws {
+        let journey = JourneyApp()
+        journey.launch(.map, largeText: true)
+        MapScreen(journey: journey).openFirstTrain()
+        let station = TrainScreen(journey: journey).openPlace()
         BoardScreen(journey: journey).expectBoard(of: station)
-        try journey.app.performAccessibilityAudit(Self.mapKitOwns)
+        try audit(journey)
+        // The rows that the panel's edge cut are in full view now.
+        journey.app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        try audit(journey)
 
         // Return to map and toggle High Contrast in About.
         journey.wait(for: journey.element(A11yID.Board.back), "the back button", on: "Board").tap()
+        // The page raised the panel to its full height, where it covers ⓘ: a tap on its handle lowers it.
+        journey.wait(for: journey.element(A11yID.Map.panel), "the panel's handle", on: "Map").tap()
         let about = AboutScreen(journey: journey)
         about.open()
         let contrast = journey.app.switches.matching(identifier: A11yID.About.highContrast).firstMatch
@@ -34,8 +72,41 @@ final class AccessibilityAndErrorJourney: JourneyCase {
         about.close()
     }
 
+    /// Audits the screen. Contrast goes first and alone: the other checks change the text size,
+    /// and after that the audit no longer names the element of a contrast issue, or gives a frame
+    /// from the list's new place.
+    @MainActor
+    private func audit(_ journey: JourneyApp, for types: XCUIAccessibilityAuditType = .all) throws {
+        // A panel on its way up gives false contrast issues, so the picture must hold still first.
+        var last = Data()
+        for _ in 0..<10 {
+            let picture = journey.app.screenshot().pngRepresentation
+            if picture == last { break }
+            last = picture
+        }
+        if types.contains(.contrast) {
+            try journey.app.performAccessibilityAudit(for: .contrast) { Self.isCutByItsList($0, in: journey.app) }
+        }
+        try journey.app.performAccessibilityAudit(for: types.subtracting(.contrast), Self.isMapKitsLegalLink)
+    }
+
+    /// A list row that the list's edge cuts, or hides past it: the audit measures the whole
+    /// frame, also the part that is not drawn, so it measures the tab bar or the map there. Only
+    /// that row's contrast is left out, so each screen is audited where whole rows show too.
+    @MainActor
+    private static func isCutByItsList(_ issue: XCUIAccessibilityAuditIssue, in app: XCUIApplication) -> Bool {
+        guard issue.auditType == .contrast, let element = issue.element else { return false }
+        let (label, frame) = (element.label, element.frame)
+        let lists = app.collectionViews.allElementsBoundByIndex + app.scrollViews.allElementsBoundByIndex
+        return lists.contains { list in
+            !list.frame.insetBy(dx: -1, dy: -1).contains(frame)
+                && list.staticTexts.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
+                    .contains { $0.frame == frame }
+        }
+    }
+
     /// MapKit owns the size of its Legal link: only that link's hit-area issue is left out.
-    private static func mapKitOwns(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+    private static func isMapKitsLegalLink(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.auditType == .hitRegion && issue.detailedDescription.contains("MKAttributionLabel")
     }
 

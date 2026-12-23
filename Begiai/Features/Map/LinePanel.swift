@@ -46,6 +46,7 @@ struct LinePanel<Header: View, Content: View>: View {
     @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = 132
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
         height: Binding<PanelHeight>, total: CGFloat, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content
@@ -91,6 +92,9 @@ struct LinePanel<Header: View, Content: View>: View {
         // With Reduce Motion the panel lands at once when the finger lifts.
         .transaction(value: drag) { if reduceMotion { $0.animation = nil } }
         .frame(maxWidth: .infinity)
+        // At the accessibility text sizes the panel is solid: the map's colours showing through
+        // the glass change behind the words, and make large text harder to read.
+        .background(typeSize.isAccessibilitySize ? Color(.systemBackground) : .clear)
         .clipShape(shape)
         .glassEffect(in: shape)
         .padding(.horizontal, 8)

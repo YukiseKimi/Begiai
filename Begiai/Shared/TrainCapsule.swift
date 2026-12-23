@@ -8,6 +8,8 @@ struct TrainCapsule: View {
     let atStation: Bool
     /// The station the train stands at, which VoiceOver names: its marker under the train is hidden.
     var stationName: String?
+    /// The rider chose that station: its ring under the train is thicker, as on its own marker.
+    var stationChosen = false
     var chosen = false
     /// At country zoom: a smaller marker with no glow.
     var compact = false
@@ -30,11 +32,15 @@ struct TrainCapsule: View {
     var body: some View {
         let scale = Self.scale(style, compact: compact)
         let size = Self.size * scale
-        TrainSymbol(color: color, heading: heading, atStation: atStation, chosen: chosen, compact: compact, size: size, scale: scale)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(.mapTrainLabel(station: destination ?? "")))
-            .accessibilityValue(standingValue)
-            .accessibilityIdentifier(A11yID.Map.train)
+        TrainSymbol(
+            color: color, heading: heading, atStation: atStation, stationChosen: stationChosen, chosen: chosen, compact: compact,
+            size: size,
+            scale: scale
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(.mapTrainLabel(station: destination ?? "")))
+        .accessibilityValue(standingValue)
+        .accessibilityIdentifier(A11yID.Map.train)
     }
 
     private var standingValue: Text {
@@ -88,6 +94,7 @@ private struct TrainSymbol: View {
     let color: Color
     let heading: Double
     let atStation: Bool
+    let stationChosen: Bool
     let chosen: Bool
     let compact: Bool
     /// The marker's width, at its scale.
@@ -123,7 +130,7 @@ private struct TrainSymbol: View {
                 if atStation {
                     Circle()
                         .fill(.background)
-                        .stroke(.primary, lineWidth: 2)
+                        .stroke(.primary, lineWidth: stationChosen ? 3 : 2)
                         .frame(width: Self.ring * scale, height: Self.ring * scale)
                         .accessibilityHidden(true)
                 }

@@ -108,6 +108,7 @@ private struct ColumnGlass<Content: View>: View {
     /// so the width that follows it feeds nothing back.
     let divided: Bool
     let content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let shape = ConcentricRectangle(corners: .concentric(minimum: 28), isUniform: true)
@@ -117,6 +118,8 @@ private struct ColumnGlass<Content: View>: View {
             .contentMargins(.horizontal, 16, for: .scrollContent)
             .padding(.top, 12)
             .frame(maxWidth: divided ? .infinity : LayoutMetric.column, maxHeight: .infinity, alignment: .top)
+            // Solid at the accessibility text sizes, as `LinePanel` is.
+            .background(typeSize.isAccessibilitySize ? Color(.systemBackground) : .clear)
             .clipShape(shape)
             .glassEffect(in: shape)
             // A container that keeps the identifiers of the views inside it, which a plain

@@ -1306,6 +1306,12 @@
             "state" : "translated",
             "value" : "Standing at %1$(station)@"
           }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stovi stotyje: %1$(station)@"
+          }
         }
       }
     },

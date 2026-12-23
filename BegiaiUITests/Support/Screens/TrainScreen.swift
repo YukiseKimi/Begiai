@@ -19,6 +19,8 @@ struct TrainScreen {
     /// heading too, so they can start below the panel's edge, as a rider sees them: the panel
     /// goes up when the list has no room, then the list scrolls.
     private func scrollToStops(_ stops: XCUIElementQuery) {
+        // The page can still be on its way in.
+        _ = stops.firstMatch.waitForExistence(timeout: 2)
         let handle = journey.element(A11yID.Map.panel)
         for _ in 0..<4 where stops.count < 2 {
             let list = journey.app.collectionViews.firstMatch

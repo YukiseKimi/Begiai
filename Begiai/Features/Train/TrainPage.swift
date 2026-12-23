@@ -115,8 +115,9 @@ extension TrainPlace {
     }
 }
 
-/// The fixed top of a train's page: where the train goes and where it is now. The facts
-/// that stay the same (estimated, notices) scroll with the stops, in `StopList`.
+/// The fixed top of a train's page: its controls, and where the train goes and is now. The
+/// facts that stay the same (estimated, notices) scroll with the stops, in `StopList`, and at
+/// the accessibility text sizes `TrainFacts` does too.
 struct TrainPage: View {
     /// Nil once the train is gone.
     let heading: TrainHeading?
@@ -128,7 +129,9 @@ struct TrainPage: View {
     /// away, also where trains cover its marker on the map: the panel's own page, or a page in
     /// place in the Line Diagram's sheet, so the sheet stays up.
     @Binding var stationPage: PageSelection?
-    @Environment(TrainFollower.self) private var follower
+    /// The facts fill the panel at the accessibility text sizes, so there they are the first
+    /// row of `StopList` and scroll away with the stops.
+    var factsScroll = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -149,34 +152,51 @@ struct TrainPage: View {
             // their names.
             .labelStyle(IconOnlyAtLargeSizes())
             if let heading {
-                HStack(alignment: .top, spacing: 10) {
-                    // The line's colour beside the title ties the page to the train on the map.
-                    Capsule()
-                        .fill(color)
-                        .frame(width: 5)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        TrainTitle(time: heading.time, origin: heading.origin, destination: heading.destination)
-                        if let place = heading.place {
-                            PlaceLink(
-                                standing: place.standing, station: place.station, stationIndex: place.stationIndex,
-                                time: place.time, minutes: place.minutes, stationPage: $stationPage)
-                        }
-                        ScheduledBadge()
-                        if followControl?.state.isFollowed == true, follower.lockScreenUnavailable {
-                            Text(.trainLockScreenUnavailable)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                if !factsScroll {
+                    TrainFacts(
+                        heading: heading, color: color, followed: followControl?.state.isFollowed == true, stationPage: $stationPage)
                 }
-                .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(.trainGone)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quietText)
             }
         }
         .padding(.horizontal)
+    }
+}
+
+/// Where the train goes and where it is now, beside its line's colour.
+struct TrainFacts: View {
+    let heading: TrainHeading
+    let color: Color
+    /// The rider follows the train, so the page says when the Lock Screen can't show it.
+    let followed: Bool
+    @Binding var stationPage: PageSelection?
+    @Environment(TrainFollower.self) private var follower
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            // The line's colour beside the title ties the page to the train on the map.
+            Capsule()
+                .fill(color)
+                .frame(width: 5)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                TrainTitle(time: heading.time, origin: heading.origin, destination: heading.destination)
+                if let place = heading.place {
+                    PlaceLink(
+                        standing: place.standing, station: place.station, stationIndex: place.stationIndex,
+                        time: place.time, minutes: place.minutes, stationPage: $stationPage)
+                }
+                ScheduledBadge()
+                if followed, follower.lockScreenUnavailable {
+                    Text(.trainLockScreenUnavailable)
+                        .font(.footnote)
+                        .foregroundStyle(.quietText)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -277,7 +297,7 @@ private struct PlaceLink: View {
                     minutes: minutes)
                 Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.quietText)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 44, alignment: .leading)
@@ -298,7 +318,7 @@ private struct Place: View {
 
     var body: some View {
         Label {
-            let wait = Text(.trainIn(minutes: minutes)).foregroundStyle(.secondary)
+            let wait = Text(.trainIn(minutes: minutes)).foregroundStyle(.quietText)
             // One line when it fits; at large text sizes the time from now goes under the place.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
@@ -313,8 +333,20 @@ private struct Place: View {
         } icon: {
             Image(systemName: symbol)
         }
+        .labelStyle(FactLabelStyle())
         .font(.subheadline)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The symbol beside the words, the same in the page's fixed top and in a list row, where the
+/// system's style tints the symbol and wraps the words under it.
+private struct FactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            configuration.icon
+            configuration.title
+        }
     }
 }
 
@@ -328,8 +360,9 @@ private struct ScheduledBadge: View {
             Image(systemName: "calendar.badge.clock")
                 .symbolRenderingMode(.monochrome)
         }
+        .labelStyle(FactLabelStyle())
         .font(.footnote.bold())
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.quietText)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(.secondary.opacity(0.15), in: .capsule)
@@ -402,6 +435,12 @@ struct StopList: View {
     /// How far the train has come toward `nextStop`.
     let progressToNext: Double
     let color: Color
+    /// Where the train goes and is now, as the first row; nil while the page's fixed top shows it.
+    let heading: TrainHeading?
+    let followed: Bool
+    @Binding var stationPage: PageSelection?
+
+    private static let factsID = "facts"
 
     /// The stop to show first: the one before the train's, so that the page opens on where the train is.
     private var opening: Int? {
@@ -416,13 +455,20 @@ struct StopList: View {
         }
         ScrollViewReader { proxy in
             List {
+                if let heading {
+                    TrainFacts(heading: heading, color: color, followed: followed, stationPage: $stationPage)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .id(Self.factsID)
+                }
                 // Above the first stop: it scrolls away with the stops, so that at large text sizes
                 // the stops have room.
                 VStack(alignment: .leading, spacing: 6) {
                     Text(.trainEstimated)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quietText)
                     NoticesLink()
+                        .labelStyle(FactLabelStyle())
                 }
                 .listRowBackground(Color.clear)
                 ForEach(lines) { line in
@@ -433,7 +479,16 @@ struct StopList: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .task(id: train) {
-                if let opening, opening > 0 { proxy.scrollTo(opening, anchor: .top) }
+                if heading != nil {
+                    // The facts say where the train is, so the list opens on them.
+                    proxy.scrollTo(Self.factsID, anchor: .top)
+                } else if let opening, opening > 0 {
+                    proxy.scrollTo(opening, anchor: .top)
+                }
+            }
+            // The facts came into the list above the rows on screen, as the text size grew.
+            .onChange(of: heading != nil) { _, factsInList in
+                if factsInList { proxy.scrollTo(Self.factsID, anchor: .top) }
             }
         }
     }
@@ -455,18 +510,26 @@ private struct StopLine: Identifiable, Equatable {
 
 private struct StopRow: View {
     let line: StopLine
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let stop = line.stop
         HStack(spacing: 12) {
             StopMark(color: line.color, passed: stop.passed, progress: line.progress)
-            Text(verbatim: stop.station)
-                .foregroundStyle(stop.passed ? .secondary : .primary)
-                .fontWeight(line.here || line.next ? .semibold : nil)
-            Spacer()
-            Text(verbatim: (stop.id == 0 ? stop.departure : stop.arrival).vilniusTime)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+            // Side by side at the largest sizes, the time left the name so little room that it
+            // broke mid-word: there the time goes under the name.
+            let layout =
+                typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                Text(verbatim: stop.station)
+                    .foregroundStyle(stop.passed ? .quietText : .primary)
+                    .fontWeight(line.here || line.next ? .semibold : nil)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: (stop.id == 0 ? stop.departure : stop.arrival).vilniusTime)
+                    .monospacedDigit()
+                    .foregroundStyle(.quietText)
+            }
         }
         // The row takes the height of its tallest part, and the stop mark stretches to it.
         .fixedSize(horizontal: false, vertical: true)
