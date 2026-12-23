@@ -43,6 +43,19 @@ struct ServiceDayTests {
         #expect(!engine.trains(at: tenOClock.addingTimeInterval(-1)).contains { $0.day == clocksForward })
     }
 
+    @Test func onTheNightTheClocksGoForwardATrainTimedJustAfterMidnightIsOnTheMapTheEveningBefore() throws {
+        // A timetable day starts at noon less 12 hours: on 2026-03-29 that is 23:00 on the 28th,
+        // so a train timed 00:45 leaves at 23:45 on Saturday, while the local day is still the 28th.
+        let clocksForward = ServiceDate(year: 2026, month: 3, day: 29)
+        let timetable = TinyTimetable.make(trips: [("night", "1111111", 45 * 60, 2 * 3600)])
+        let engine = MotionEngine(timetable: timetable)
+        let tenMinutesLater = clocksForward.timetableZero.addingTimeInterval(55 * 60)
+        #expect(ServiceDate(tenMinutesLater) == clocksForward.adding(days: -1))
+        let page = try #require(engine.train(for: TrainLink(trip: "night", day: clocksForward), at: tenMinutesLater))
+        let map = engine.trains(at: tenMinutesLater).filter { $0.day == clocksForward }
+        #expect(map.map(\.metres) == [page.metres], "expected the map at \(page.metres) m, got \(map.map(\.metres))")
+    }
+
     @Test func serviceAddedAndRemovedPrecedenceAndShortWeekdays() {
         let service = Service(
             weekdays: "1000000", start: 20_261_101, end: 20_261_130,

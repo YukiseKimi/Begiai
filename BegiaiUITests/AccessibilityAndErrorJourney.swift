@@ -10,18 +10,18 @@ final class AccessibilityAndErrorJourney: JourneyCase {
 
         let map = MapScreen(journey: journey)
         map.expectLines()
-        try journey.app.performAccessibilityAudit()
+        try journey.app.performAccessibilityAudit(Self.mapKitOwns)
 
         // Open a train page and verify accessibility at XXXL text size.
         let destination = map.openFirstTrain()
         let train = TrainScreen(journey: journey)
         train.expectTrain(to: destination)
-        try journey.app.performAccessibilityAudit()
+        try journey.app.performAccessibilityAudit(Self.mapKitOwns)
 
         // Open its station board and verify accessibility at XXXL text size.
         let station = train.openPlace()
         BoardScreen(journey: journey).expectBoard(of: station)
-        try journey.app.performAccessibilityAudit()
+        try journey.app.performAccessibilityAudit(Self.mapKitOwns)
 
         // Return to map and toggle High Contrast in About.
         journey.wait(for: journey.element(A11yID.Board.back), "the back button", on: "Board").tap()
@@ -32,6 +32,11 @@ final class AccessibilityAndErrorJourney: JourneyCase {
         journey.wait(for: contrast, "the High contrast switch", on: "About")
         contrast.switches.firstMatch.tap()
         about.close()
+    }
+
+    /// MapKit owns the size of its Legal link: only that link's hit-area issue is left out.
+    private static func mapKitOwns(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        issue.auditType == .hitRegion && issue.detailedDescription.contains("MKAttributionLabel")
     }
 
     @MainActor

@@ -20,7 +20,7 @@ struct LineRow: View {
                     .font(.body.weight(.medium))
                 Text(.lineTrainsNow(count: trainsNow))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quietText)
                     .monospacedDigit()
             }
             .accessibilityElement(children: .combine)

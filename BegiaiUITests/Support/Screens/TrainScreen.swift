@@ -10,8 +10,30 @@ struct TrainScreen {
             title.label.hasSuffix("→ \(destination)"), "Train: the title is \(title.label), not a train to \(destination)",
             file: file, line: line)
         let stops = journey.app.descendants(matching: .any).matching(identifier: A11yID.Train.stop)
+        scrollToStops(stops)
         journey.wait(for: stops.firstMatch, "the stop list", on: "Train", file: file, line: line)
         XCTAssertGreaterThanOrEqual(stops.count, 2, "Train: the stop list has \(stops.count) stops", file: file, line: line)
+    }
+
+    /// The stops come after the note on the timetable, and at large text sizes after the
+    /// heading too, so they can start below the panel's edge, as a rider sees them: the panel
+    /// goes up when the list has no room, then the list scrolls.
+    private func scrollToStops(_ stops: XCUIElementQuery) {
+        let handle = journey.element(A11yID.Map.panel)
+        for _ in 0..<4 where stops.count < 2 {
+            let list = journey.app.collectionViews.firstMatch
+            if list.exists, list.frame.height >= 88 {
+                // A short drag held at its end, with no fling, so the train's own stop stays in sight.
+                list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+                    .press(
+                        forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+            } else if handle.exists, (handle.value as? String) != "Full" {
+                handle.tap()
+            } else {
+                return
+            }
+        }
     }
 
     /// The page says where the train is, says that it is scheduled, and marks that stop for VoiceOver.

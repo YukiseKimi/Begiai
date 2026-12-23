@@ -30,6 +30,8 @@ final class TrainJourney: JourneyCase {
         train.back()
         map.tapLabel(ofTrainTo: destination)
         train.expectTrain(to: destination)
+        // Back let the map go, and the Lock Screen kept the train: Show train brings it back.
+        train.showTrain()
         train.unfollow()
     }
 
