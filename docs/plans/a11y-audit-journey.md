@@ -21,9 +21,12 @@ is kept only for an element the system owns, with evidence, narrowed to that ele
 - [x] 5. Train page at AX XXXL: the stop list, then the train audit
 - [x] 6. Board audit
 - [x] 7. Low review findings
-- [~] 8. Verify: green on 27.2, 27.3 and the open Duo, with the place-name test an expected failure; check lane
-      and review SHIP. Each journey ran once on the final code. Not run: /journey-repeat, iOS
-      26.x and 27.0, and a text-size change while the app runs
+- [x] 8. Verify: the touched journeys pass on 27.2, 27.3 and the open Duo (27.3), with the place-name
+      test an expected failure. The four train and board audits passed 5 of 5 on 27.2 and on 27.3,
+      the stops audit on the Rīga train 10 of 10, the Duo's map audit 5 of 5. Not run: iOS 26.3,
+      26.4, 26.5 and 27.0 (the user chose to merge without them; run them before the next
+      TestFlight build). Looked at by hand on 27.2 and the open Duo: the stops at the largest text,
+      the page at normal size, and a text-size change while the page is open
 - [x] 9. Flaky: `testTheStopsAreInReachAtTheLargestText` (see section 8)
 
 ## 1. Station ring under a standing train
@@ -88,8 +91,12 @@ they are probably MapKit's place-name tiles (not proven). "Text clipped" with no
 element; an issue that names one, or no issue at all, fails for real. Cost: an unnamed issue in the
 app's own text at half height would pass as expected. Rejected: a filter, which would also stay
 silent once MapKit no longer needs it. The audit waits for the picture to hold still, as without
-the place names drawn there is nothing to find. The rest of
-the map's audit is a test of its own, and at full panel height it runs every check.
+the place names drawn there is nothing to find. The rest of the map's audit is a test of its own,
+and at full panel height it runs every check.
+
+**On the open Duo** the audit finds neither issue, although the map draws place names there too. So
+the cause is less certain than it looks on the iPhone. The map's audit runs every check on the Duo,
+and the place-name test is skipped there.
 
 **The cut rows:** contrast is now audited first and alone. The other checks change the text size,
 and after that the audit names no element or gives a moved frame. With names and frames, the test
@@ -112,7 +119,7 @@ the rider chose); scrolling the heading at every size (changes the page for ever
 **Built:** `MapTab.factsScroll` is set as a page opens and does not go back while it is read: when
 the heading moved at the size limit, the audit (which changes the size) called the title and
 "Scheduled" clipped and "partially unsupported". Also, at the accessibility sizes only:
-- The panel is solid, on the phone and in the Duo's column (no audit runs on the Duo). Black
+- The panel is solid, on the phone and in the Duo's column. Black
   text over the glass measured 19:1 but was flagged where the map's colour changes behind it; a
   solid panel cleared it. Rejected: solid at every size (a new look).
 - A stop's time goes under its name, which broke mid-word ("Panevė-žys").

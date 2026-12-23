@@ -10,7 +10,8 @@ final class AccessibilityAndErrorJourney: JourneyCase {
     func testTheMapPassesTheAuditAtTheLargestText() throws {
         let journey = JourneyApp()
         journey.launch(.map, largeText: true)
-        MapScreen(journey: journey).expectLines()
+        // The Duo's column has no heights, and the audit finds no text in the map's picture there.
+        if MapScreen(journey: journey).hasColumn() { return try audit(journey) }
         // What the audit reads as text in the picture is a test of its own, below.
         try audit(journey, for: XCUIAccessibilityAuditType.all.subtracting([.elementDetection, .textClipped]))
         // At full height the panel shows whole lines, and covers most of the map.
@@ -25,9 +26,11 @@ final class AccessibilityAndErrorJourney: JourneyCase {
     /// that names an element fails for real, and so does this test once the audit finds nothing.
     @MainActor
     func testTheMapHasNoTextOutOfVoiceOversReach() throws {
+        let onTheDuo = "Duo: the audit finds no such text there; the map's audit, above, runs every check"
+        try XCTSkipIf(JourneyApp.knownWideScreen == true, onTheDuo)
         let journey = JourneyApp()
         journey.launch(.map, largeText: true)
-        MapScreen(journey: journey).expectLines()
+        try XCTSkipIf(MapScreen(journey: journey).hasColumn(), onTheDuo)
         holdStill(journey)
         let placeNames = XCTExpectedFailure.Options()
         placeNames.isStrict = true
