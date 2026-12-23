@@ -24,6 +24,7 @@ is kept only for an element the system owns, with evidence, narrowed to that ele
 - [~] 8. Verify: green on 27.2, 27.3 and the open Duo, with the place-name test an expected failure; check lane
       and review SHIP. Each journey ran once on the final code. Not run: /journey-repeat, iOS
       26.x and 27.0, and a text-size change while the app runs
+- [ ] 9. Flaky: `testTheStopsAreInReachAtTheLargestText` (see section 8)
 
 ## 1. Station ring under a standing train
 
@@ -139,3 +140,16 @@ Contrast has a test of its own, from the map.
 - `TrainsMap`: a chosen station under a standing train lost its thicker ring at country zoom.
 - `TrainScreen.expectTrain`: wait a moment for the stops before it scrolls.
 - `QuietText`: darker with Increase Contrast.
+
+## 8. Open: the stops audit fails now and then
+
+"Dynamic Type font sizes are partially unsupported", with no element. Seen only on the Rīga –
+Vilnius train, whose first stop's name takes two lines: 1 of 6 runs on iOS 27.3 with nothing else
+running, and in some of the runs before. The Panevėžys – Šiauliai train never showed it. The journey opens
+whichever train it finds first, so most runs miss it.
+
+Ruled out: MapKit's place names (it also comes on a map without names). Not confirmed: the header
+cutting through a line of the notices link; the same scroll position both passed and failed.
+
+Two simulators at once push the load over 100 on this Mac, and then journeys also fail on the
+2-minute limit or a late page. Run one at a time.
