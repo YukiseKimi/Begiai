@@ -18,15 +18,27 @@ final class AccessibilityAndErrorJourney: JourneyCase {
         try audit(journey)
     }
 
-    /// Red on purpose: the audit reads MapKit's place names in the map's picture as text that
+    /// Fails as expected: the audit reads MapKit's place names in the map's picture as text that
     /// VoiceOver can't reach. It names no element for them, so nothing tells them from the app's
-    /// own text, and a filter would hide a real issue too. They go when the map has no names.
+    /// own text at half height; at full height, above, the map runs every check. An issue that
+    /// names an element fails for real, and so does this test once the audit finds nothing.
     @MainActor
     func testTheMapHasNoTextOutOfVoiceOversReach() throws {
         let journey = JourneyApp()
         journey.launch(.map, largeText: true)
         MapScreen(journey: journey).expectLines()
-        try audit(journey, for: [.elementDetection, .textClipped])
+        holdStill(journey)
+        let placeNames = XCTExpectedFailure.Options()
+        placeNames.isStrict = true
+        placeNames.issueMatcher = { ["Potentially inaccessible text", "Text clipped"].contains($0.compactDescription) }
+        try XCTExpectFailure("The audit reads MapKit's place names as the app's text", options: placeNames) {
+            try journey.app.performAccessibilityAudit(for: [.elementDetection, .textClipped]) { issue in
+                if let element = issue.element {
+                    XCTFail("Map: \(issue.compactDescription) on \(element.label), which is not a place name of MapKit's")
+                }
+                return false
+            }
+        }
     }
 
     @MainActor
@@ -48,21 +60,33 @@ final class AccessibilityAndErrorJourney: JourneyCase {
     }
 
     @MainActor
-    func testABoardPassesTheAuditAtTheLargestTextAndHighContrastTurnsOn() throws {
+    func testABoardPassesTheAuditAtTheLargestText() throws {
         let journey = JourneyApp()
+        openABoard(journey)
+        try audit(journey)
+    }
+
+    /// The rows that the panel's edge cuts as the board opens are in full view here.
+    @MainActor
+    func testAScrolledBoardPassesTheAuditAtTheLargestText() throws {
+        let journey = JourneyApp()
+        openABoard(journey)
+        journey.app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        try audit(journey)
+    }
+
+    @MainActor
+    private func openABoard(_ journey: JourneyApp) {
         journey.launch(.map, largeText: true)
         MapScreen(journey: journey).openFirstTrain()
         let station = TrainScreen(journey: journey).openPlace()
         BoardScreen(journey: journey).expectBoard(of: station)
-        try audit(journey)
-        // The rows that the panel's edge cut are in full view now.
-        journey.app.scrollViews.firstMatch.swipeUp(velocity: .slow)
-        try audit(journey)
+    }
 
-        // Return to map and toggle High Contrast in About.
-        journey.wait(for: journey.element(A11yID.Board.back), "the back button", on: "Board").tap()
-        // The page raised the panel to its full height, where it covers ⓘ: a tap on its handle lowers it.
-        journey.wait(for: journey.element(A11yID.Map.panel), "the panel's handle", on: "Map").tap()
+    @MainActor
+    func testHighContrastTurnsOnAtTheLargestText() {
+        let journey = JourneyApp()
+        journey.launch(.map, largeText: true)
         let about = AboutScreen(journey: journey)
         about.open()
         let contrast = journey.app.switches.matching(identifier: A11yID.About.highContrast).firstMatch
@@ -72,18 +96,24 @@ final class AccessibilityAndErrorJourney: JourneyCase {
         about.close()
     }
 
-    /// Audits the screen. Contrast goes first and alone: the other checks change the text size,
-    /// and after that the audit no longer names the element of a contrast issue, or gives a frame
-    /// from the list's new place.
+    /// Waits until the picture stops changing. A panel on its way up gives false contrast issues,
+    /// and the map draws its place names a moment after its trains.
     @MainActor
-    private func audit(_ journey: JourneyApp, for types: XCUIAccessibilityAuditType = .all) throws {
-        // A panel on its way up gives false contrast issues, so the picture must hold still first.
+    private func holdStill(_ journey: JourneyApp) {
         var last = Data()
         for _ in 0..<10 {
             let picture = journey.app.screenshot().pngRepresentation
             if picture == last { break }
             last = picture
         }
+    }
+
+    /// Audits the screen. Contrast goes first and alone: the other checks change the text size,
+    /// and after that the audit no longer names the element of a contrast issue, or gives a frame
+    /// from the list's new place.
+    @MainActor
+    private func audit(_ journey: JourneyApp, for types: XCUIAccessibilityAuditType = .all) throws {
+        holdStill(journey)
         if types.contains(.contrast) {
             try journey.app.performAccessibilityAudit(for: .contrast) { Self.isCutByItsList($0, in: journey.app) }
         }

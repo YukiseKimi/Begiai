@@ -16,11 +16,12 @@ is kept only for an element the system owns, with evidence, narrowed to that ele
 - [x] 1. Station ring under a standing train (built differently from the plan below: see 1)
 - [x] 2. Search field: Dynamic Type cap and its VoiceOver label
 - [x] 3. Contrast: prompt, "Scheduled", star and line subtitle; rows the list cuts are left out
-- [x] 4. "Potentially inaccessible text": MapKit's place names. Left red, in a test of its own
+- [x] 4. "Potentially inaccessible text": MapKit's place names. An expected failure, in a test
+      of its own
 - [x] 5. Train page at AX XXXL: the stop list, then the train audit
 - [x] 6. Board audit
 - [x] 7. Low review findings
-- [~] 8. Verify: green on 27.2, 27.3 and the open Duo, but for the place-name test; check lane
+- [~] 8. Verify: green on 27.2, 27.3 and the open Duo, with the place-name test an expected failure; check lane
       and review SHIP. Each journey ran once on the final code. Not run: /journey-repeat, iOS
       26.x and 27.0, and a text-size change while the app runs
 
@@ -81,8 +82,12 @@ help: at this text size the small panel also cuts the search field.
 Two issues with no element. They go away with `.mapStyle(.imagery)`, which has no labels, so
 they are MapKit's place-name tiles. "Text clipped" with no element goes away with them.
 
-**Built:** `testTheMapHasNoTextOutOfVoiceOversReach` holds these two checks and stays red. The
-audit names no element, so a filter would also hide the app's own unreachable text. The rest of
+**Built:** `testTheMapHasNoTextOutOfVoiceOversReach` holds these two checks. The user chose
+(2026-12-23) to mark it as a strict expected failure: only these two issue types, only with no
+element; an issue that names one, or no issue at all, fails for real. Cost: an unnamed issue in the
+app's own text at half height would pass as expected. Rejected: a filter, which would also stay
+silent once MapKit no longer needs it. The audit waits for the picture to hold still, as without
+the place names drawn there is nothing to find. The rest of
 the map's audit is a test of its own, and at full panel height it runs every check.
 
 **The cut rows:** contrast is now audited first and alone. The other checks change the text size,
@@ -114,9 +119,9 @@ the heading moved at the size limit, the audit (which changes the size) called t
 At every size: the train page's grey text and chevron use `quietText`, and the symbols of the
 notices link and the facts take the colour of their words (the blue one was 3.2:1).
 
-**Tests:** the audit journey is split by screen: two tests for the map (one is the red
-place-name test), two for the train page (as it opens, and at its stops) and one for the board,
-audited as it opens and scrolled. So a red map no longer hides the others.
+**Tests:** the audit journey is split by screen and state: the map (and its place names), the
+train page (as it opens, and at its stops) and the board (as it opens, and scrolled), so one red no
+longer hides the others and each stays well under the 2-minute limit for a test.
 
 Done on the way: `TrainScreen.expectTrain` scrolls the stop list (raising the panel when the
 list has no room) instead of counting rows hidden under the tab bar, which the 8 pt list margin
@@ -126,8 +131,8 @@ removed. At normal sizes the half panel shows the note first and the stops below
 
 Back was capped text ("partially unsupported"): it shows its symbol alone at the accessibility
 sizes, as on the train page. The dim amber is `LEDBoard.dimAmber` (0.7), for the minutes and
-"Tomorrow". The High Contrast step had never run: ⓘ is covered by a full panel, so the test
-lowers the panel first.
+"Tomorrow". The High Contrast step had never run: ⓘ is covered by a full panel, so High
+Contrast has a test of its own, from the map.
 
 ## 7. Low findings from the review of PR 33
 
