@@ -6,16 +6,19 @@ prototypes are in `research/`, which git ignores.
 
 ## Layout
 
-- `Begiai/` the app. `App/` the launch and root view, `Features/<Screen>/` one folder per screen
-  (Map, Board, LineDiagram, Train, Follow, About, Welcome), `Shared/` views used by more than one
-  screen, `Testing/` the hermetic launch. Text lives in `Begiai/Localizable.xcstrings`.
-- `BegiaiKit/` the logic package, by domain: `Timetable/`, `Motion/`, `Lines/`, `Follow/`,
-  `Stars/`, `Support/`. `TimetableTests/` mirrors those folders. Its tests run headless.
-- `BegiaiUITests/` the journeys, through screen helpers in `Support/Screens/`.
-- `Begiai/A11yID.swift` the identifier registry; `A11yID.md` is generated from it.
-- Change the Xcode project with `xcrun xcodeproj`, never by hand. The scheme is hand-written.
+- Logic goes in the `BegiaiKit` package, by domain, so its tests run headless in about a second;
+  the app keeps views only.
+- `A11yID.md` is generated from `Begiai/A11yID.swift`: change the Swift file, then run
+  `script/test.sh a11y`.
+- Change the Xcode project with `xcrun xcodeproj`, not by hand: hand edits of the project file
+  break easily. The scheme is hand-written.
+- User-facing text goes in `Begiai/Localizable.xcstrings`; journeys use the screen helpers in
+  `BegiaiUITests/Support/Screens/`.
 
 ## Tests
+
+Done means `script/test.sh check` is GREEN, the touched areas' journeys pass, and for a change a
+rider would see, the `verify` skill's screenshots are shown. Reviews judge by `REVIEW.md`.
 
 `script/test.sh <lane>` is the one way to run tests. Each lane prints `GREEN …`, or `RED`
 with each failure and a `rerun:` line.
@@ -42,7 +45,9 @@ The sealed launch (`--sealed --reset --now <ISO time>`) works only when the Info
 
 Another session may be running journeys. `script/test.sh` then prints `BUSY test run <pid>`
 and runs nothing: wait for that run (if a loop of groups started it, wait for the loop), never
-stop it. To check a journey for flakiness, use `/journey-repeat`.
+stop it. The stop hook runs format, the a11y check and unit (`.claude/workflow.json`); the build waits
+for `check` before a commit. A `BUSY` from the stop hook is not a failure either: wait, then
+stop again. To check a journey for flakiness, use `/journey-repeat`.
 
 ## Conventions
 
@@ -77,7 +82,5 @@ artifact, and `deploy` then stops on "Multiple artifacts": start a new run inste
 
 - After a PR is merged, pull `main` into the main checkout (the repo root, not a worktree) with
   `git pull --ff-only`, since that is the checkout Xcode builds. Leave its uncommitted files alone.
-- For a TestFlight build, raise the build number with
-  `xcrun xcodeproj setting set -P Begiai.xcodeproj CURRENT_PROJECT_VERSION <n>`. It is set once,
-  at the project level, so the app and the widget extension stay in step. The user archives and
-  uploads from Xcode; wait for their go-ahead before any step that uploads.
+- For a TestFlight build, use the `testflight` skill. The user archives and uploads from Xcode:
+  wait for their go-ahead before any step that uploads.
