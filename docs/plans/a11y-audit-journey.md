@@ -24,7 +24,7 @@ is kept only for an element the system owns, with evidence, narrowed to that ele
 - [~] 8. Verify: green on 27.2, 27.3 and the open Duo, with the place-name test an expected failure; check lane
       and review SHIP. Each journey ran once on the final code. Not run: /journey-repeat, iOS
       26.x and 27.0, and a text-size change while the app runs
-- [ ] 9. Flaky: `testTheStopsAreInReachAtTheLargestText` (see section 8)
+- [x] 9. Flaky: `testTheStopsAreInReachAtTheLargestText` (see section 8)
 
 ## 1. Station ring under a standing train
 
@@ -141,15 +141,22 @@ Contrast has a test of its own, from the map.
 - `TrainScreen.expectTrain`: wait a moment for the stops before it scrolls.
 - `QuietText`: darker with Increase Contrast.
 
-## 8. Open: the stops audit fails now and then
+## 8. The flaky stops audit
 
-"Dynamic Type font sizes are partially unsupported", with no element. Seen only on the Rīga –
-Vilnius train, whose first stop's name takes two lines: 1 of 6 runs on iOS 27.3 with nothing else
-running, and in some of the runs before. The Panevėžys – Šiauliai train never showed it. The journey opens
-whichever train it finds first, so most runs miss it.
+"Dynamic Type font sizes are partially unsupported", with no element, in about 1 of 6 runs on the
+Rīga – Vilnius train. The journey opens whichever train it finds first, so most runs missed it.
 
-Ruled out: MapKit's place names (it also comes on a map without names). Not confirmed: the header
-cutting through a line of the notices link; the same scroll position both passed and failed.
+**Cause:** the audit changes the text size to see the text grow. A `List` then makes its rows anew,
+and the audit reports text it can't find again. The text does grow. Measured on iOS 27.3 with the
+stops in sight before each audit: the list failed 4 of 5, the same rows in a stack 0 of 10.
+
+**Built:** where the heading scrolls with the stops (accessibility sizes only), `StopList` is a
+`ScrollView` with a stack. Normal sizes keep the `List`, so they look the same. `TrainScreen` counts
+the stops in sight, as a stack also holds those scrolled away. Rejected: leaving out these audit
+types for the stops (hides text that really doesn't grow); a stack at every size (a new look).
+
+Ruled out on the way, each by hiding it: MapKit's place names, a line cut by the header, the
+notices link, accents in names, the tab bar's titles, the line's colour marks.
 
 Two simulators at once push the load over 100 on this Mac, and then journeys also fail on the
 2-minute limit or a late page. Run one at a time.

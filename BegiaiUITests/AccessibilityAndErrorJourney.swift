@@ -18,10 +18,11 @@ final class AccessibilityAndErrorJourney: JourneyCase {
         try audit(journey)
     }
 
-    /// Fails as expected: the audit reads MapKit's place names in the map's picture as text that
-    /// VoiceOver can't reach. It names no element for them, so nothing tells them from the app's
-    /// own text at half height; at full height, above, the map runs every check. An issue that
-    /// names an element fails for real, and so does this test once the audit finds nothing.
+    /// Fails as expected: the audit finds text in the map's picture that VoiceOver can't reach,
+    /// and names no element for it. It is probably MapKit's place names, not proven: on a map
+    /// style without names the audit found nothing. So a new unnamed issue in the app's own text
+    /// could be missed at half height; at full height, above, the map runs every check. An issue
+    /// that names an element fails for real, and so does this test once the audit finds nothing.
     @MainActor
     func testTheMapHasNoTextOutOfVoiceOversReach() throws {
         let journey = JourneyApp()

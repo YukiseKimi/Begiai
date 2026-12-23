@@ -12,7 +12,21 @@ struct TrainScreen {
         let stops = journey.app.descendants(matching: .any).matching(identifier: A11yID.Train.stop)
         scrollToStops(stops)
         journey.wait(for: stops.firstMatch, "the stop list", on: "Train", file: file, line: line)
-        XCTAssertGreaterThanOrEqual(stops.count, 2, "Train: the stop list has \(stops.count) stops", file: file, line: line)
+        let inSight = stopsInSight(stops)
+        XCTAssertGreaterThanOrEqual(inSight, 2, "Train: \(inSight) stops are in sight, not 2 or more", file: file, line: line)
+    }
+
+    /// The stops scroll in a list, or at the accessibility text sizes in a stack with the heading.
+    private var stopList: XCUIElement {
+        let list = journey.app.collectionViews.firstMatch
+        return list.exists ? list : journey.app.scrollViews.firstMatch
+    }
+
+    /// How many stops a rider sees, each by a tap's height or more: the stack holds also the
+    /// stops that are scrolled away.
+    private func stopsInSight(_ stops: XCUIElementQuery) -> Int {
+        let sight = stopList.frame
+        return stops.allElementsBoundByIndex.count { $0.frame.intersection(sight).height >= 44 }
     }
 
     /// The stops come after the note on the timetable, and at large text sizes after the
@@ -22,8 +36,8 @@ struct TrainScreen {
         // The page can still be on its way in.
         _ = stops.firstMatch.waitForExistence(timeout: 2)
         let handle = journey.element(A11yID.Map.panel)
-        for _ in 0..<4 where stops.count < 2 {
-            let list = journey.app.collectionViews.firstMatch
+        for _ in 0..<6 where stopsInSight(stops) < 2 {
+            let list = stopList
             if list.exists, list.frame.height >= 88 {
                 // A short drag held at its end, with no fling, so the train's own stop stays in sight.
                 list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))

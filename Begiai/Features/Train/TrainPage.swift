@@ -454,30 +454,37 @@ struct StopList: View {
                 progress: stop.id == nextStop ? progressToNext : nil)
         }
         ScrollViewReader { proxy in
-            List {
+            Group {
                 if let heading {
-                    TrainFacts(heading: heading, color: color, followed: followed, stationPage: $stationPage)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .id(Self.factsID)
-                }
-                // Above the first stop: it scrolls away with the stops, so that at large text sizes
-                // the stops have room.
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(.trainEstimated)
-                        .font(.footnote)
-                        .foregroundStyle(.quietText)
-                    NoticesLink()
-                        .labelStyle(FactLabelStyle())
-                }
-                .listRowBackground(Color.clear)
-                ForEach(lines) { line in
-                    StopRow(line: line)
-                        .listRowBackground(Color.clear)
+                    // A stack, not a list: a list makes its rows anew when the text size changes,
+                    // and the accessibility audit, which changes it, then reports text that it
+                    // can't find again as text that doesn't grow. A train has few stops to hold.
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            TrainFacts(heading: heading, color: color, followed: followed, stationPage: $stationPage)
+                                .id(Self.factsID)
+                            TimetableNote()
+                            ForEach(lines) { line in
+                                Divider()
+                                StopRow(line: line)
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
+                } else {
+                    List {
+                        // Above the first stop: it scrolls away with the stops, so they have room.
+                        TimetableNote()
+                            .listRowBackground(Color.clear)
+                        ForEach(lines) { line in
+                            StopRow(line: line)
+                                .listRowBackground(Color.clear)
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
             .task(id: train) {
                 if heading != nil {
                     // The facts say where the train is, so the list opens on them.
@@ -490,6 +497,19 @@ struct StopList: View {
             .onChange(of: heading != nil) { _, factsInList in
                 if factsInList { proxy.scrollTo(Self.factsID, anchor: .top) }
             }
+        }
+    }
+}
+
+/// The facts that stay the same: the page is estimated from the timetable, and where to find notices.
+private struct TimetableNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(.trainEstimated)
+                .font(.footnote)
+                .foregroundStyle(.quietText)
+            NoticesLink()
+                .labelStyle(FactLabelStyle())
         }
     }
 }
