@@ -18,6 +18,8 @@ struct StationHeader: View {
             // The page's controls stop growing at the first accessibility size, so at the largest
             // sizes they leave the panel to the station's name and its board.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            // As on the train's page, Back shows its symbol alone at the largest sizes.
+            .labelStyle(IconOnlyAtLargeSizes())
             Text(verbatim: name)
                 .font(.headline)
                 .accessibilityIdentifier(A11yID.Board.title)
@@ -33,6 +35,8 @@ struct LEDBoard: View {
     let now: Date
 
     static let amber = Color(red: 1, green: 0.69, blue: 0)
+    /// Less than `amber`, and still easy to read on the board: over 5:1.
+    static let dimAmber = amber.opacity(0.7)
     static let green = Color(red: 0.43, green: 0.87, blue: 0.55)
 
     var body: some View {
@@ -92,7 +96,7 @@ private struct BoardEntry: View {
             if line.opensTomorrow {
                 Text(.boardTomorrow)
                     .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(LEDBoard.dimAmber)
                     .padding(.top, 4)
             }
             BoardRow(
@@ -182,7 +186,7 @@ private struct BoardCountdown: View {
         if minutes <= 60 {
             Text(minutes == 0 ? .boardNow : .trainIn(minutes: minutes))
                 .monospacedDigit()
-                .foregroundStyle(LEDBoard.amber.secondary)
+                .foregroundStyle(LEDBoard.dimAmber)
         }
     }
 }

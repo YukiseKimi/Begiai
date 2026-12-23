@@ -28,6 +28,9 @@ struct MapTab: View {
     /// What stands under the panel, such as the tab bar: the map runs under it, so the map keeps
     /// it clear too, and MapKit's Legal link shows above the panel.
     @State private var panelBase: CGFloat = 0
+    /// The train page's facts scroll with its stops, as at the accessibility text sizes they fill
+    /// the panel. Chosen as a page opens: the facts do not move back while it is read.
+    @State private var factsScroll = false
     @State private var filter: LineFilter = .all
     @State private var position: MapCameraPosition = .region(.lithuania)
     @State private var query = StationQuery()
@@ -57,10 +60,11 @@ struct MapTab: View {
                         VStack(spacing: 0) {
                             MapPanelHeader(
                                 stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
-                                selection: $selection, followControl: followControl,
+                                selection: $selection, followControl: followControl, factsScroll: factsScroll,
                                 height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             MapPanelContent(
-                                engine: engine, now: now, settled: settled, timeline: timeline, color: color, selection: $selection,
+                                engine: engine, now: now, settled: settled, timeline: timeline, color: color,
+                                followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
                                 height: $panelHeight, filter: filter, query: query, locationNote: $locationNote, stars: stars)
                         }
                     }
@@ -88,12 +92,14 @@ struct MapTab: View {
                             LinePanel(height: $panelHeight, total: proxy.size.height) {
                                 MapPanelHeader(
                                     stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
-                                    selection: $selection, followControl: followControl,
+                                    selection: $selection, followControl: followControl, factsScroll: factsScroll,
                                     height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             } content: {
                                 MapPanelContent(
                                     engine: engine, now: now, settled: settled, timeline: timeline, color: color,
-                                    selection: $selection, height: $panelHeight, filter: filter, query: query,
+                                    followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
+                                    height: $panelHeight,
+                                    filter: filter, query: query,
                                     locationNote: $locationNote, stars: stars)
                             }
                             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -116,13 +122,17 @@ struct MapTab: View {
                 lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
             }
         }
-        // The keyboard shows only with the panel at full height. A half panel shows two results above
-        // it, and over the map iOS 27.3 loses taps on the right of those rows. So the field raises
-        // the panel, and a lower panel, from a drag or a tap on the map, puts the keyboard away.
+        .onChange(of: typeSize.isAccessibilitySize, initial: true) { _, large in
+            if large || selection == nil { factsScroll = large }
+        }
         .onChange(of: selection) { _, selection in
+            factsScroll = typeSize.isAccessibilitySize
             // At the accessibility text sizes a page's fixed top is taller than a half panel.
             if selection != nil, typeSize.isAccessibilitySize { panelHeight = .full }
         }
+        // The keyboard shows only with the panel at full height. A half panel shows two results above
+        // it, and over the map iOS 27.3 loses taps on the right of those rows. So the field raises
+        // the panel, and a lower panel, from a drag or a tap on the map, puts the keyboard away.
         .onChange(of: searchFocused) { _, focused in
             if focused { panelHeight = .full }
         }

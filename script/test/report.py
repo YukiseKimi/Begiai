@@ -26,7 +26,7 @@ tests = results("tests")
 device = (summary.get("devicesAndConfigurations") or [{}])[0].get("device", {})
 where = f"{device.get('modelName', '?')} · {device.get('platform', '')} {device.get('osVersion', '')}".strip()
 
-failures, passed, skipped, skips_why = [], 0, 0, []
+failures, passed, skipped, skips_why, expected = [], 0, 0, [], []
 
 
 def walk(node, trail):
@@ -39,6 +39,9 @@ def walk(node, trail):
             skipped += 1
             notes = [c.get("name", "") for c in node.get("children", []) if "Message" in c.get("nodeType", "")]
             skips_why.append((trail + [node.get("name", "")], notes))
+        elif node.get("result") == "Expected Failure":
+            notes = [c.get("name", "") for c in node.get("children", []) if "Failure" in c.get("nodeType", "")]
+            expected.append((trail + [node.get("name", "")], notes))
         elif node.get("result") == "Failed":
             notes = [c.get("name", "") for c in node.get("children", []) if c.get("nodeType") == "Failure Message"]
             failures.append((trail + [node.get("name", "")], notes))
@@ -58,12 +61,16 @@ def why_skipped():
     for trail, notes in skips_why:
         suite, name = trail[-2] if len(trail) > 1 else "", trail[-1].removesuffix("()")
         print(f"– {suite}/{name} skipped: {' '.join(notes) or 'no reason given'}")
+    # A known failure, marked in the test, stays in sight in each run.
+    for trail, notes in expected:
+        suite, name = trail[-2] if len(trail) > 1 else "", trail[-1].removesuffix("()")
+        print(f"– {suite}/{name} failed as expected: {' '.join(notes) or 'its test says why'}")
 
 
 # A journey that does not apply to the device skips, such as the Duo's column on an iPhone.
 # Each skip prints its reason, so a skip that hides a fault shows in the lane's output.
-skips = f" · {skipped} skipped" if skipped else ""
-if not failures and passed == 0:
+skips = (f" · {len(expected)} failed as expected" if expected else "") + (f" · {skipped} skipped" if skipped else "")
+if not failures and passed == 0 and not expected:
     print(f"SKIPPED all {skipped} tests · {lane} · {where}" if skipped else f"NO TESTS ran · {lane}")
     why_skipped()
     sys.exit(0 if skipped else 3)

@@ -409,7 +409,8 @@ private struct TrainsLayer: MapContent {
                 destination: destination,
                 // One rule, the engine's, for the ring drawn and the ring tapped: a train boarding at
                 // its first station stands there as much as one halfway along its trip.
-                standingAt: standing, standingName: standingName, chosen: selection == .train(train.id)))
+                standingAt: standing, standingName: standingName,
+                stationChosen: standing.map { selection == .station($0) } ?? false, chosen: selection == .train(train.id)))
     }
 }
 
@@ -454,6 +455,8 @@ private struct TrainLook: Equatable {
     /// The station the train stands at, if it stands at one.
     let standingAt: Int?
     let standingName: String?
+    /// The rider chose the station the train stands at.
+    let stationChosen: Bool
     let chosen: Bool
 }
 
@@ -469,7 +472,7 @@ private struct MapTrain: View {
     var body: some View {
         TrainCapsule(
             color: look.color, heading: look.heading, destination: look.destination, atStation: look.standingAt != nil,
-            stationName: look.standingName, chosen: look.chosen, compact: compact
+            stationName: look.standingName, stationChosen: look.stationChosen, chosen: look.chosen, compact: compact
         )
         .onTapGesture(coordinateSpace: .local) { point in
             // The same scale as the marker is drawn at, smaller at country zoom.

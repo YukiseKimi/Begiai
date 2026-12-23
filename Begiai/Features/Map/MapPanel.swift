@@ -20,6 +20,8 @@ struct MapPanelHeader: View {
     /// Follow on the train's page: it keeps the train in the middle of the map and on the Lock
     /// Screen; nil hides the button.
     let followControl: FollowControl?
+    /// The train's facts scroll with its stops, in `MapPanelContent`.
+    let factsScroll: Bool
     /// The sheet's height. The column shows the panel at the last height the sheet had.
     let height: PanelHeight
     @Binding var filter: LineFilter
@@ -33,7 +35,7 @@ struct MapPanelHeader: View {
         case .train:
             TrainPage(
                 heading: timeline.map { TrainHeading(timeline: $0, now: now) }, color: color, followControl: followControl,
-                stationPage: $selection
+                stationPage: $selection, factsScroll: factsScroll
             )
             // Back clears the panel's page.
             .environment(\.pageClose, .selection($selection))
@@ -90,6 +92,10 @@ struct MapPanelContent: View {
     /// The chosen train's stops, and its line's colour.
     let timeline: TrainTimeline?
     let color: Color
+    /// The rider follows the chosen train.
+    let followed: Bool
+    /// The train's facts are the first row of its stops, not in `MapPanelHeader`.
+    let factsScroll: Bool
     @Binding var selection: PageSelection?
     /// The sheet's height, which a search result lowers.
     @Binding var height: PanelHeight
@@ -108,7 +114,9 @@ struct MapPanelContent: View {
                 if let timeline {
                     StopList(
                         train: train, stops: timeline.stops, standingAt: timeline.standingAt, nextStop: timeline.nextStop,
-                        progressToNext: timeline.progressToNext, color: color)
+                        progressToNext: timeline.progressToNext, color: color,
+                        heading: factsScroll ? TrainHeading(timeline: timeline, now: now) : nil, followed: followed, stationPage: $selection
+                    )
                 }
             case .station(let index):
                 if engine.timetable.stations.indices.contains(index) {
