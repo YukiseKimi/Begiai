@@ -18,7 +18,7 @@ struct StationSearchField: View {
             // A field's own prompt keeps to one line and is cut at the field's edge, with no
             // “…”. This prompt wraps at large text sizes, and the field grows to hold it.
             Text(.mapSearch)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.quietText)
                 .opacity(query.isEmpty ? 1 : 0)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -33,6 +33,8 @@ struct StationSearchField: View {
                     .submitLabel(.search)
                     .focused(focused)
                     .frame(maxHeight: .infinity)
+                    // The prompt is empty, and VoiceOver does not read the field's label.
+                    .accessibilityLabel(Text(.mapSearch))
                     .accessibilityIdentifier(A11yID.Map.search)
                 }
             // The query keeps isEmpty as the text changes, so this body runs again only when the

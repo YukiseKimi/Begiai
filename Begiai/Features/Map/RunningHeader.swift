@@ -8,7 +8,7 @@ struct RunningHeader: View {
             .accessibilityIdentifier(A11yID.Map.runningCount)
             .accessibilityValue(Text(verbatim: String(count)))
         let scheduled = Text(.mapScheduled)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.quietText)
         // One line when it fits; at large text sizes “Scheduled” goes under the count, not over it.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
