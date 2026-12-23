@@ -49,6 +49,9 @@ stop it. The stop hook runs format, the a11y check and unit (`.claude/workflow.j
 for `check` before a commit. A `BUSY` from the stop hook is not a failure either: wait, then
 stop again. To check a journey for flakiness, use `/journey-repeat`.
 
+Run journeys on one simulator at a time: two at once overload this Mac, and tests then fail on
+late pages or the 2-minute limit.
+
 ## Conventions
 
 - When you offer numbered options, give each a one-line recommendation and keep the numbers
