@@ -32,7 +32,7 @@ final class AccessibilityAndErrorJourney: JourneyCase {
         let placeNames = XCTExpectedFailure.Options()
         placeNames.isStrict = true
         placeNames.issueMatcher = { ["Potentially inaccessible text", "Text clipped"].contains($0.compactDescription) }
-        try XCTExpectFailure("The audit reads MapKit's place names as the app's text", options: placeNames) {
+        try XCTExpectFailure("The audit probably reads MapKit's place names as the app's text", options: placeNames) {
             try journey.app.performAccessibilityAudit(for: [.elementDetection, .textClipped]) { issue in
                 if let element = issue.element {
                     XCTFail("Map: \(issue.compactDescription) on \(element.label), which is not a place name of MapKit's")
@@ -93,7 +93,12 @@ final class AccessibilityAndErrorJourney: JourneyCase {
         let contrast = journey.app.switches.matching(identifier: A11yID.About.highContrast).firstMatch
         for _ in 0..<4 where !contrast.isHittable { journey.app.swipeUp() }
         journey.wait(for: contrast, "the High contrast switch", on: "About")
+        XCTAssertEqual(contrast.value as? String, "0", "About: High contrast is on before the tap")
         contrast.switches.firstMatch.tap()
+        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: contrast)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [on], timeout: 5), .completed,
+            "About: High contrast is \(contrast.value ?? "gone") after the tap, not 1")
         about.close()
     }
 

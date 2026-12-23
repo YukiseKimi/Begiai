@@ -454,48 +454,43 @@ struct StopList: View {
                 progress: stop.id == nextStop ? progressToNext : nil)
         }
         ScrollViewReader { proxy in
-            Group {
-                if let heading {
-                    // A stack, not a list: a list makes its rows anew when the text size changes,
-                    // and the accessibility audit, which changes it, then reports text that it
-                    // can't find again as text that doesn't grow. A train has few stops to hold.
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            TrainFacts(heading: heading, color: color, followed: followed, stationPage: $stationPage)
-                                .id(Self.factsID)
-                            TimetableNote()
-                            ForEach(lines) { line in
-                                Divider()
-                                StopRow(line: line)
-                            }
-                        }
-                        .padding(.horizontal)
-                    }
-                } else {
-                    List {
-                        // Above the first stop: it scrolls away with the stops, so they have room.
+            if let heading {
+                // A stack, not a list: a list makes its rows anew when the text size changes,
+                // and the accessibility audit, which changes it, then reports text that it
+                // can't find again as text that doesn't grow. A train has few stops to hold.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        TrainFacts(heading: heading, color: color, followed: followed, stationPage: $stationPage)
+                            .id(Self.factsID)
                         TimetableNote()
-                            .listRowBackground(Color.clear)
                         ForEach(lines) { line in
+                            Divider()
                             StopRow(line: line)
-                                .listRowBackground(Color.clear)
                         }
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal)
                 }
-            }
-            .task(id: train) {
-                if heading != nil {
-                    // The facts say where the train is, so the list opens on them.
+                // The Duo's column gives its lists margins; the stack has its own already.
+                .contentMargins(.horizontal, 0, for: .scrollContent)
+                .task(id: train) {
+                    // The facts say where the train is, so each train opens on them.
                     proxy.scrollTo(Self.factsID, anchor: .top)
-                } else if let opening, opening > 0 {
-                    proxy.scrollTo(opening, anchor: .top)
                 }
-            }
-            // The facts came into the list above the rows on screen, as the text size grew.
-            .onChange(of: heading != nil) { _, factsInList in
-                if factsInList { proxy.scrollTo(Self.factsID, anchor: .top) }
+            } else {
+                List {
+                    // Above the first stop: it scrolls away with the stops, so they have room.
+                    TimetableNote()
+                        .listRowBackground(Color.clear)
+                    ForEach(lines) { line in
+                        StopRow(line: line)
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .task(id: train) {
+                    if let opening, opening > 0 { proxy.scrollTo(opening, anchor: .top) }
+                }
             }
         }
     }

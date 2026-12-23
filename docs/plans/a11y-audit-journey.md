@@ -16,8 +16,8 @@ is kept only for an element the system owns, with evidence, narrowed to that ele
 - [x] 1. Station ring under a standing train (built differently from the plan below: see 1)
 - [x] 2. Search field: Dynamic Type cap and its VoiceOver label
 - [x] 3. Contrast: prompt, "Scheduled", star and line subtitle; rows the list cuts are left out
-- [x] 4. "Potentially inaccessible text": MapKit's place names. An expected failure, in a test
-      of its own
+- [x] 4. "Potentially inaccessible text": probably MapKit's place names. An expected failure, in a
+      test of its own
 - [x] 5. Train page at AX XXXL: the stop list, then the train audit
 - [x] 6. Board audit
 - [x] 7. Low review findings
@@ -81,7 +81,7 @@ help: at this text size the small panel also cuts the search field.
 ## 4. "Potentially inaccessible text"
 
 Two issues with no element. They go away with `.mapStyle(.imagery)`, which has no labels, so
-they are MapKit's place-name tiles. "Text clipped" with no element goes away with them.
+they are probably MapKit's place-name tiles (not proven). "Text clipped" with no element goes away with them.
 
 **Built:** `testTheMapHasNoTextOutOfVoiceOversReach` holds these two checks. The user chose
 (2026-12-23) to mark it as a strict expected failure: only these two issue types, only with no
