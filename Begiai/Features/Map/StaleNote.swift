@@ -16,6 +16,8 @@ struct StaleNote: View {
                             Date.FormatStyle(timeZone: Vilnius.timeZone).day().month(.abbreviated))))
             } icon: {
                 Image(systemName: "clock.badge.exclamationmark")
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.orange)
             }
             .font(.footnote)
             .foregroundStyle(.secondary)

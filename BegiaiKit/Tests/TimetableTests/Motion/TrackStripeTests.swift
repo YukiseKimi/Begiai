@@ -90,4 +90,37 @@ struct TrackStripeTests {
         #expect(left.count == 4)
         #expect(left.allSatisfy { $0.latitude > 54.6 })
     }
+
+    @Test func precomputedOffsetGeometryMatchesOffsetsByAcrossScalesAndShapes() {
+        let paths: [[Coordinate]] = [
+            [],
+            [Coordinate(latitude: 54.6, longitude: 25.0)],
+            [Coordinate(latitude: 54.6, longitude: 25.0), Coordinate(latitude: 54.6, longitude: 25.1)],
+            [
+                Coordinate(latitude: 54.6, longitude: 25.0),
+                Coordinate(latitude: 54.7, longitude: 25.0),
+                Coordinate(latitude: 54.7, longitude: 25.2),
+            ],
+            [
+                Coordinate(latitude: 54.6, longitude: 25.0),
+                Coordinate(latitude: 54.7, longitude: 25.0),
+                Coordinate(latitude: 54.6, longitude: 25.001),
+            ],
+            [
+                Coordinate(latitude: 54.6, longitude: 25.0),
+                Coordinate(latitude: 54.6, longitude: 25.0),
+                Coordinate(latitude: 54.6, longitude: 25.1),
+                Coordinate(latitude: 54.6, longitude: 25.1),
+            ],
+        ]
+        let distances = [-60.0, -15.0, 0.0, 15.0, 60.0]
+        for path in paths {
+            let geometry = TrackOffsetGeometry(path: path)
+            let expected = path.offsets(by: distances)
+            #expect(geometry.offsets(by: distances) == expected)
+            for (index, metres) in distances.enumerated() {
+                #expect(geometry.offset(by: metres) == expected[index])
+            }
+        }
+    }
 }

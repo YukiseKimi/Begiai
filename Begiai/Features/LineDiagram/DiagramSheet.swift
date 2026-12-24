@@ -14,8 +14,8 @@ struct DiagramSheet: View {
         let name = engine.stationNames[station]
         VStack(alignment: .leading, spacing: 12) {
             StationHeader(name: name, starred: stars.names(.station).contains(name), exit: .close)
-            TimelineView(.periodic(from: Self.tickStart, by: 1)) { context in
-                StationBoard(engine: engine, station: station, now: time.now, tick: context.date)
+            TimelineView(.periodic(from: Self.tickStart, by: 1)) { _ in
+                StationBoard(engine: engine, station: station, now: time.now)
             }
         }
         .padding(.top)

@@ -71,8 +71,7 @@ struct MapColumn<Map: View, Panel: View>: View {
             .onGeometryChange(for: HorizontalEdges.self) {
                 let frame = $0.frame(in: .global)
                 return HorizontalEdges(
-                    safeMinX: frame.minX, safeMaxX: frame.maxX,
-                    leadingInset: $0.safeAreaInsets.leading, trailingInset: $0.safeAreaInsets.trailing)
+                    safeMinX: frame.minX, safeMaxX: frame.maxX, trailingInset: $0.safeAreaInsets.trailing)
             } action: {
                 mapEdge = $0
             }
@@ -90,10 +89,11 @@ struct MapColumn<Map: View, Panel: View>: View {
 }
 
 /// Where the map's safe area starts and ends horizontally, and the screen edges past them.
+/// `frame(in: .global)` is physical (`minX` is left, `maxX` is right), whereas `safeAreaInsets`
+/// is layout-direction-relative, so in RTL `.trailing` is the physical left inset.
 nonisolated private struct HorizontalEdges: Equatable {
     var safeMinX: CGFloat = 0
     var safeMaxX: CGFloat = 0
-    var leadingInset: CGFloat = 0
     var trailingInset: CGFloat = 0
 
     var screenMinX: CGFloat { safeMinX - trailingInset }

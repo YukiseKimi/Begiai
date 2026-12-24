@@ -47,6 +47,7 @@ struct WelcomeSheet: View {
             .indexViewStyle(.page(backgroundDisplayMode: .always))
             // VoiceOver reads the new card, not the Next button again.
             .onChange(of: step) { focusedStep = step }
+            .sensoryFeedback(.selection, trigger: step)
 
             Button {
                 if let next = step.next {

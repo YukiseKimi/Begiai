@@ -8,23 +8,19 @@ struct StationBoard: View {
     let engine: MotionEngine
     let station: Int
     let now: Date
-    /// Optional fixed-anchor timeline tick; when provided, `onChange` keys on `tick` instead of
-    /// `now` so redraws never trigger another fetch.
-    var tick: Date?
     /// The next departures, the same array while they stay the same, so the board compares
-    /// them cheaply each second.
+    /// them cheaply when a key change does re-query.
     @State private var departures: [Departure] = []
 
     var body: some View {
         LEDBoard(departures: departures, now: now)
-            .onChange(of: BoardMoment(station: station, tick: tick ?? now), initial: true) {
+            .onChange(
+                of: DepartureBoardKey(
+                    station: station, feedDate: engine.timetable.feedDate, at: now, earliestDeparture: departures.first?.time),
+                initial: true
+            ) {
                 let latest = engine.departures(from: station, at: now)
                 if latest != departures { departures = latest }
             }
     }
-}
-
-private struct BoardMoment: Equatable {
-    let station: Int
-    let tick: Date
 }

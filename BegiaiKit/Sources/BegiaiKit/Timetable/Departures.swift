@@ -14,6 +14,24 @@ public struct Departure: Identifiable, Equatable, Sendable {
     public let tomorrow: Bool
 }
 
+/// What can make a station board worth re-querying: the station, the timetable feed, the whole
+/// minute (the board shows whole minutes), or the earliest cached departure passing. Seconds
+/// within a minute change none of these, so a board re-queries at most once a minute, plus once
+/// when its first departure leaves.
+public struct DepartureBoardKey: Equatable, Sendable {
+    public let station: Int
+    public let feedDate: Int
+    public let minute: Int
+    public let earliestPassed: Bool
+
+    public init(station: Int, feedDate: Int, at now: Date, earliestDeparture: Date? = nil) {
+        self.station = station
+        self.feedDate = feedDate
+        self.minute = Int(now.timeIntervalSinceReferenceDate / 60)
+        self.earliestPassed = earliestDeparture.map { now > $0 } ?? false
+    }
+}
+
 public struct FirstTrain: Equatable, Sendable {
     public let time: Date
     public let origin: String

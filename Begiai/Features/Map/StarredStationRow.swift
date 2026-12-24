@@ -26,11 +26,11 @@ struct StarredStation: Identifiable {
 /// station widget gives in Eki Bright, without leaving the map. A tap opens the station's board.
 struct StarredStationRow: View {
     let station: StarredStation
-    @Binding var selection: PageSelection?
+    @Environment(\.openStation) private var openStation
 
     var body: some View {
         Button {
-            selection = .station(station.index)
+            openStation?(station.index)
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "star.fill")
@@ -74,6 +74,6 @@ struct StarredStationRow: View {
 
 #Preview {
     List {
-        StarredStationRow(station: StarredStation(index: 0, name: "Kaunas", next: nil, minutes: nil), selection: .constant(nil))
+        StarredStationRow(station: StarredStation(index: 0, name: "Kaunas", next: nil, minutes: nil))
     }
 }

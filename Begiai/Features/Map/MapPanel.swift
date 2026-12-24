@@ -6,6 +6,21 @@ import SwiftUI
 // its header and scrolls its list, so the two are views of their own; the column on a wide
 // screen shows the header above the list.
 
+/// Opens a station board from a row inside the panel, optionally lowering the sheet to half height.
+struct OpenStationAction {
+    let selection: Binding<PageSelection?>
+    let height: Binding<PanelHeight>?
+
+    func callAsFunction(_ index: Int) {
+        selection.wrappedValue = .station(index)
+        height?.wrappedValue = .half
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var openStation: OpenStationAction?
+}
+
 /// The top of the map's panel: the count and the search, a train's page, or a station's name.
 struct MapPanelHeader: View {
     /// The name of each station, by its index in the timetable.
@@ -22,7 +37,7 @@ struct MapPanelHeader: View {
     let followControl: FollowControl?
     /// The train's facts scroll with its stops, in `MapPanelContent`.
     let factsScroll: Bool
-    /// The sheet's height. The column shows the panel at the last height the sheet had.
+    /// The sheet's height, or `.full` in the Duo column.
     let height: PanelHeight
     @Binding var filter: LineFilter
     let query: StationQuery
@@ -126,15 +141,30 @@ struct MapPanelContent: View {
                 if query.searching {
                     StationResults(
                         names: engine.stationNames, foldedNames: engine.foldedStationNames, calls: engine.callsPerStation,
-                        query: query, selection: $selection, height: $height)
-                } else if settled.isEmpty, let first = engine.firstTrain(after: now) {
-                    VStack(spacing: 12) {
-                        StaleNote(since: engine.timetable.staleSince(on: ServiceDate(now)))
-                            .padding(.horizontal)
-                        FirstTrainCard(time: first.time, origin: first.origin, destination: first.destination)
+                        query: query
+                    )
+                    .environment(\.openStation, OpenStationAction(selection: $selection, height: $height))
+                } else if settled.isEmpty {
+                    if let first = engine.firstTrain(after: now) {
+                        VStack(spacing: 12) {
+                            StaleNote(since: engine.timetable.staleSince(on: ServiceDate(now)))
+                                .padding(.horizontal)
+                            FirstTrainCard(time: first.time, origin: first.origin, destination: first.destination)
+                        }
+                    } else {
+                        VStack(spacing: 12) {
+                            StaleNote(since: engine.timetable.staleSince(on: ServiceDate(now)))
+                                .padding(.horizontal)
+                            ContentUnavailableView(
+                                .mapNoUpcomingTrains,
+                                systemImage: "calendar.badge.exclamationmark",
+                                description: Text(.mapNoUpcomingTrainsDetail)
+                            )
+                        }
                     }
                 } else {
-                    LineList(engine: engine, now: now, settled: settled, filter: filter, stars: stars, selection: $selection)
+                    LineList(engine: engine, now: now, settled: settled, filter: filter, stars: stars)
+                        .environment(\.openStation, OpenStationAction(selection: $selection, height: nil))
                 }
             }
         }
@@ -148,7 +178,6 @@ private struct LineList: View {
     let settled: [TrainState]
     let filter: LineFilter
     let stars: [Star]
-    @Binding var selection: PageSelection?
     @State private var rows: [LineRowItem] = []
     @State private var stations: [StarredStation] = []
     @State private var staleSince: ServiceDate?
@@ -182,7 +211,7 @@ private struct LineList: View {
             if !stations.isEmpty {
                 Section {
                     ForEach(stations) { station in
-                        StarredStationRow(station: station, selection: $selection)
+                        StarredStationRow(station: station)
                             .listRowBackground(Color.clear)
                     }
                 } header: {
@@ -203,8 +232,19 @@ private struct LineList: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .overlay {
-            if rows.isEmpty, stations.isEmpty, filter == .starred {
-                ContentUnavailableView(.lineNoneStarred, systemImage: "star", description: Text(.lineNoneStarredDetail))
+            if rows.isEmpty, stations.isEmpty {
+                switch filter {
+                case .starred:
+                    ContentUnavailableView(.lineNoneStarred, systemImage: "star", description: Text(.lineNoneStarredDetail))
+                case .international:
+                    ContentUnavailableView(
+                        .lineNoneInternational,
+                        systemImage: "globe",
+                        description: Text(.lineNoneInternationalDetail)
+                    )
+                case .all:
+                    EmptyView()
+                }
             }
         }
         .onChange(of: momentKey, initial: true) {

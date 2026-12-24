@@ -17,6 +17,26 @@ public final class TimetableStore {
         public let id: Int
         public let lines: [Int]
         public let coordinates: [CLLocationCoordinate2D]
+        /// Per-line stripe offsets in points (in `lines` order), oriented consistently with the
+        /// track's heading. Empty for single-line tracks.
+        public let stripeOffsets: [Double]
+        /// Per-vertex degree shift per metre of lateral offset, precomputed at decode time.
+        /// Empty for single-line tracks.
+        public let offsetVectors: [TrackOffsetVector]
+
+        /// Returns coordinates shifted laterally by `metres` using the precomputed unit vectors.
+        public func offsetCoordinates(by metres: Double) -> [CLLocationCoordinate2D] {
+            guard coordinates.count > 1, metres != 0, offsetVectors.count == coordinates.count else {
+                return coordinates
+            }
+            return coordinates.indices.map { index in
+                let point = coordinates[index]
+                let step = offsetVectors[index]
+                return CLLocationCoordinate2D(
+                    latitude: point.latitude + step.latPerMetre * metres,
+                    longitude: point.longitude + step.lonPerMetre * metres)
+            }
+        }
     }
 
     public private(set) var state: State = .loading
@@ -35,6 +55,7 @@ public final class TimetableStore {
     private let feed: TimetableFeed?
     private var isLoading = false
     private var isAdopting = false
+    private var lastCandidates: [URL] = []
 
     public init(feed: TimetableFeed? = nil) {
         self.feed = feed
@@ -47,9 +68,11 @@ public final class TimetableStore {
     /// Loads the first timetable in `urls` that decodes and passes its check: a saved copy
     /// that is broken falls back to the one that the app ships.
     public func load(from urls: [URL]) async {
-        guard !isLoading, state == .loading, timetable == nil else { return }
+        guard !isLoading, state != .ready, timetable == nil else { return }
         isLoading = true
         defer { isLoading = false }
+        lastCandidates = urls
+        state = .loading
         var problems: [String] = []
         for url in urls {
             guard !Task.isCancelled else { return }
@@ -65,6 +88,12 @@ public final class TimetableStore {
             }
         }
         state = .failed(problems.joined(separator: "; "))
+    }
+
+    /// Retries loading from the last candidate URLs when the previous load failed.
+    public func reload() async {
+        guard case .failed = state, !lastCandidates.isEmpty else { return }
+        await load(from: lastCandidates)
     }
 
     /// Swaps in the timetable that the feed saved, if it is newer than the loaded one. A saved
@@ -113,9 +142,12 @@ public final class TimetableStore {
         try timetable.check()
         let runs = timetable.trackRuns()
         let tracks = runs.enumerated().map { index, run in
-            Track(
-                id: index, lines: run.lines,
-                coordinates: run.coordinates.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
+            let coordinates = run.coordinates.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+            let isShared = run.lines.count > 1
+            return Track(
+                id: index, lines: run.lines, coordinates: coordinates,
+                stripeOffsets: isShared ? TrackStripes.offsets(count: run.lines.count, along: run.coordinates) : [],
+                offsetVectors: isShared ? run.coordinates.unitOffsetVectors() : [])
         }
         let engine = MotionEngine(timetable: timetable)
         return LoadedBundle(

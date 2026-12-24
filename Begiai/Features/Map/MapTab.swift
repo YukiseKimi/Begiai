@@ -61,7 +61,7 @@ struct MapTab: View {
                             MapPanelHeader(
                                 stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
                                 selection: $selection, followControl: followControl, factsScroll: factsScroll,
-                                height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
+                                height: .full, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             MapPanelContent(
                                 engine: engine, now: now, settled: settled, timeline: timeline, color: color,
                                 followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
@@ -144,7 +144,9 @@ struct MapTab: View {
             if phase == .active, locationNote != nil { locationNote = LocationNote.current }
         }
         .overlay {
-            TimetableUnavailable(state: store.state)
+            TimetableUnavailable(state: store.state) {
+                await store.reload()
+            }
         }
     }
 

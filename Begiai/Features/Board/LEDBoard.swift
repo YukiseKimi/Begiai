@@ -22,6 +22,7 @@ struct StationHeader: View {
             .labelStyle(IconOnlyAtLargeSizes())
             Text(verbatim: name)
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(A11yID.Board.title)
         }
         .padding(.horizontal)
@@ -98,6 +99,7 @@ private struct BoardEntry: View {
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(LEDBoard.dimAmber)
                     .padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader)
             }
             BoardRow(
                 time: line.departure.time, destination: line.departure.destination, minutes: line.minutes,
@@ -115,8 +117,7 @@ private struct BoardRow: View {
 
     var body: some View {
         // Two arrangements, not one container swapped for another, and nothing in a row keeps
-        // state that the switch at the accessibility sizes could lose. The parts take their
-        // values straight from the row, so the arrangement stays here in one body.
+        // state that the switch at the accessibility sizes could lose.
         Group {
             if typeSize.isAccessibilitySize {
                 // At the largest sizes the time and the minutes take a line, the destination the
@@ -187,6 +188,7 @@ private struct BoardCountdown: View {
             Text(minutes == 0 ? .boardNow : .trainIn(minutes: minutes))
                 .monospacedDigit()
                 .foregroundStyle(LEDBoard.dimAmber)
+                .contentTransition(.numericText(countsDown: true))
         }
     }
 }

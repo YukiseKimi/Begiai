@@ -7,6 +7,8 @@ import os
 struct TipJar: View {
     static let products = ["com.mannychau.begiai.tip.coffee", "com.mannychau.begiai.tip.ticket", "com.mannychau.begiai.tip.firstClass"]
     @State private var outcome: Outcome?
+    @State private var successCount = 0
+    @State private var errorCount = 0
 
     private enum Outcome {
         case thanked, waiting, failed
@@ -57,11 +59,14 @@ struct TipJar: View {
         } footer: {
             Text(.tipFooter)
         }
+        .sensoryFeedback(.success, trigger: successCount)
+        .sensoryFeedback(.error, trigger: errorCount)
         .onInAppPurchaseCompletion { product, result in
             switch result {
             case .success(.success(.verified(let transaction))):
                 await transaction.finish()
                 outcome = .thanked
+                successCount += 1
             case .success(.pending):
                 outcome = .waiting
             case .success(.userCancelled):
@@ -69,11 +74,14 @@ struct TipJar: View {
             case .success(.success(.unverified(_, let error))):
                 Logger.begiai("tip").error("Unverified tip \(product.id, privacy: .public): \(String(describing: error), privacy: .public)")
                 outcome = .failed
+                errorCount += 1
             case .failure(let error):
                 Logger.begiai("tip").error("Tip \(product.id, privacy: .public) failed: \(String(describing: error), privacy: .public)")
                 outcome = .failed
+                errorCount += 1
             @unknown default:
                 outcome = .failed
+                errorCount += 1
             }
             // The row shows above the buy buttons, where VoiceOver focus is not.
             if let outcome {

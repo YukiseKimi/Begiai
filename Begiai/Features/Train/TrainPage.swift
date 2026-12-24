@@ -190,13 +190,41 @@ struct TrainFacts: View {
                 }
                 ScheduledBadge()
                 if followed, follower.lockScreenUnavailable {
-                    Text(.trainLockScreenUnavailable)
-                        .font(.footnote)
-                        .foregroundStyle(.quietText)
+                    LockScreenUnavailableNote()
                 }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Shown when the rider follows a train while Live Activities are off, with a link to Settings.
+private struct LockScreenUnavailableNote: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                Text(.trainLockScreenUnavailable)
+            } icon: {
+                Image(systemName: "bell.slash")
+                    .accessibilityHidden(true)
+            }
+            .labelStyle(FactLabelStyle())
+            .font(.footnote)
+            .foregroundStyle(.quietText)
+            Button {
+                if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+            } label: {
+                Text(.locationOpenSettings)
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.tint)
+        }
+        .padding(.top, 2)
     }
 }
 
@@ -234,6 +262,7 @@ private struct FollowButton: View {
                 Text(title)
             } icon: {
                 Image(systemName: symbol)
+                    .contentTransition(.symbolEffect(.replace))
             }
             // The capsule takes the colour; the words and the arrow take a colour that reads on it.
             .foregroundStyle(state.isFollowed ? AnyShapeStyle(LineLabelStyle(line: color)) : AnyShapeStyle(.primary))
@@ -252,6 +281,13 @@ private struct FollowButton: View {
         .accessibilityValue(
             (state.isFollowed || follower.followed == nil) && follower.onLockScreen ? Text(.trainOnLockScreen) : Text(verbatim: "")
         )
+        .accessibilityShowsLargeContentViewer {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: symbol)
+            }
+        }
     }
 
     /// As in Maps: filled while the map keeps the train in the middle, an outline when not.
@@ -332,6 +368,7 @@ private struct Place: View {
             }
         } icon: {
             Image(systemName: symbol)
+                .contentTransition(.symbolEffect(.replace))
         }
         .labelStyle(FactLabelStyle())
         .font(.subheadline)
@@ -403,10 +440,18 @@ struct PageExitButton: View {
         switch exit {
         case .back:
             Button(.trainBack, systemImage: "chevron.left", action: perform)
+                .accessibilityShowsLargeContentViewer {
+                    Label {
+                        Text(.trainBack)
+                    } icon: {
+                        Image(systemName: "chevron.left")
+                    }
+                }
         case .close:
             Button(role: .close, action: perform)
                 .buttonStyle(.glass)
                 .labelStyle(.iconOnly)
+                .accessibilityShowsLargeContentViewer()
         }
     }
 
@@ -465,7 +510,7 @@ struct StopList: View {
                         TimetableNote()
                         ForEach(lines) { line in
                             Divider()
-                            StopRow(line: line)
+                            StopRow(line: line, stationPage: $stationPage)
                         }
                     }
                     .padding(.horizontal)
@@ -482,7 +527,7 @@ struct StopList: View {
                     TimetableNote()
                         .listRowBackground(Color.clear)
                     ForEach(lines) { line in
-                        StopRow(line: line)
+                        StopRow(line: line, stationPage: $stationPage)
                             .listRowBackground(Color.clear)
                     }
                 }
@@ -525,32 +570,41 @@ private struct StopLine: Identifiable, Equatable {
 
 private struct StopRow: View {
     let line: StopLine
+    @Binding var stationPage: PageSelection?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let stop = line.stop
-        HStack(spacing: 12) {
-            StopMark(color: line.color, passed: stop.passed, progress: line.progress)
-            // Side by side at the largest sizes, the time left the name so little room that it
-            // broke mid-word: there the time goes under the name.
-            let layout =
-                typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
-            layout {
-                Text(verbatim: stop.station)
-                    .foregroundStyle(stop.passed ? .quietText : .primary)
-                    .fontWeight(line.here || line.next ? .semibold : nil)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: (stop.id == 0 ? stop.departure : stop.arrival).vilniusTime)
-                    .monospacedDigit()
-                    .foregroundStyle(.quietText)
+        Button {
+            stationPage = .station(stop.stationIndex)
+        } label: {
+            HStack(spacing: 12) {
+                StopMark(color: line.color, passed: stop.passed, progress: line.progress)
+                // Side by side at the largest sizes, the time left the name so little room that it
+                // broke mid-word: there the time goes under the name.
+                let layout =
+                    typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    Text(verbatim: stop.station)
+                        .foregroundStyle(stop.passed ? .quietText : .primary)
+                        .fontWeight(line.here || line.next ? .semibold : nil)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: (stop.id == 0 ? stop.departure : stop.arrival).vilniusTime)
+                        .monospacedDigit()
+                        .foregroundStyle(.quietText)
+                }
             }
+            // The row takes the height of its tallest part, and the stop mark stretches to it.
+            .fixedSize(horizontal: false, vertical: true)
+            .contentShape(.rect)
         }
-        // The row takes the height of its tallest part, and the stop mark stretches to it.
-        .fixedSize(horizontal: false, vertical: true)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         // The dot and the grey say where the train is; VoiceOver says it in words.
         .accessibilityValue(state.map { Text($0) } ?? Text(verbatim: ""))
+        .accessibilityInputLabels([Text(verbatim: stop.station)])
+        .accessibilityHint(Text(.boardStationHint))
         .accessibilityIdentifier(A11yID.Train.stop)
     }
 

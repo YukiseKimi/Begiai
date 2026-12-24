@@ -901,6 +901,42 @@
         }
       }
     },
+    "Line.NoneInternational" : {
+      "comment" : "Empty state when the International filter has no lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No international lines"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nėra tarptautinių linijų"
+          }
+        }
+      }
+    },
+    "Line.NoneInternationalDetail" : {
+      "comment" : "Empty state detail when the International filter has no lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no international lines in this timetable."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Šiame tvarkaraštyje tarptautinių linijų nėra."
+          }
+        }
+      }
+    },
     "Line.NoneStarred" : {
       "comment" : "Title shown when the Starred filter is on and the user starred nothing.",
       "extractionState" : "manual",
@@ -1131,6 +1167,42 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Rodyti mano buvimo vietą"
+          }
+        }
+      }
+    },
+    "Map.NoUpcomingTrains" : {
+      "comment" : "Empty state when the timetable has no upcoming trains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trains in the timetable"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tvarkaraštyje traukinių nėra"
+          }
+        }
+      }
+    },
+    "Map.NoUpcomingTrainsDetail" : {
+      "comment" : "Empty state detail when the timetable has no upcoming trains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This timetable has no upcoming trains. Update Bėgiai from the App Store."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Šiame tvarkaraštyje nebėra būsimų traukinių. Atnaujinkite programėlę App Store parduotuvėje."
           }
         }
       }
@@ -1585,6 +1657,24 @@
         }
       }
     },
+    "Timetable.Retry" : {
+      "comment" : "Button to retry loading the timetable after a load failure.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandyti dar kartą"
+          }
+        }
+      }
+    },
     "Timetable.Stale" : {
       "comment" : "Shown when the timetable is 3 or more days old: the date it was built, for example “17 Nov”.",
       "extractionState" : "manual",
@@ -1855,24 +1945,6 @@
         }
       }
     },
-    "Train.Next" : {
-      "comment" : "On a train's page: the next station and the time the train is due there.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next: %1$(station)@ at %2$(time)@"
-          }
-        },
-        "lt" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Kita stotis: %1$(station)@, %2$(time)@"
-          }
-        }
-      }
-    },
     "Train.LockScreenUnavailable" : {
       "comment" : "Train page: shown when the rider taps Follow while Live Activities are off or refused.",
       "extractionState" : "manual",
@@ -1887,6 +1959,24 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Tiesioginė veikla išjungta nustatymuose, todėl traukinys rodomas tik programėlėje."
+          }
+        }
+      }
+    },
+    "Train.Next" : {
+      "comment" : "On a train's page: the next station and the time the train is due there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %1$(station)@ at %2$(time)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kita stotis: %1$(station)@, %2$(time)@"
           }
         }
       }
