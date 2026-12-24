@@ -27,6 +27,32 @@ struct TimetableStoreTests {
             return
         }
     }
+
+    @Test func reloadAfterFailureLoadsWhenTimetableRecovers() async throws {
+        let url = try #require(TestWorld.current).folder.appending(path: "timetable.json")
+        try Data("{}".utf8).write(to: url)
+        let store = TimetableStore()
+        await store.load(from: url)
+        guard case .failed = store.state else {
+            Issue.record("state is \(store.state)")
+            return
+        }
+        try JSONEncoder().encode(ThreeStops.timetable).write(to: url)
+        await store.reload()
+        #expect(store.state == .ready)
+        #expect(store.timetable?.trips.count == 1)
+    }
+
+    @Test func reloadWhenReadyIsANoOp() async throws {
+        let url = try #require(TestWorld.current).folder.appending(path: "timetable.json")
+        try JSONEncoder().encode(ThreeStops.timetable).write(to: url)
+        let store = TimetableStore()
+        await store.load(from: url)
+        let loadedRevision = store.revision
+        await store.reload()
+        #expect(store.state == .ready)
+        #expect(store.revision == loadedRevision)
+    }
 }
 
 @MainActor

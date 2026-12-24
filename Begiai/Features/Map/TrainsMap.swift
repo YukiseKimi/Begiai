@@ -212,13 +212,10 @@ struct TrainsMap: View {
                         coordinates: track.coordinates, width: 3, dash: [])
                 ]
             }
-            let path = track.coordinates.map { Coordinate(latitude: $0.latitude, longitude: $0.longitude) }
-            let metresList = TrackStripes.offsets(count: track.lines.count, along: path).map { $0 * scale }
-            let shifted = path.offsets(by: metresList)
-            return zip(track.lines, shifted).map { line, coords in
+            return zip(track.lines, track.stripeOffsets).map { line, offsetPoints in
                 TrackStripe(
                     id: .init(track: track.id, line: line), color: palette.color(forLine: line),
-                    coordinates: coords.map(\.location),
+                    coordinates: track.offsetCoordinates(by: offsetPoints * scale),
                     // A little wider than the spacing, so no map shows through between stripes.
                     width: TrackStripes.width + 0.4,
                     dash: useDashes ? TrackStripe.dashPattern(forSlot: palette.slot(of: line)) : [])
@@ -351,36 +348,73 @@ private struct TrainsLayer: MapContent {
         // On some frames, while the camera follows a train, the map can't convert a coordinate
         // to a point at all. Placing no labels then would take each label off for one frame and
         // bring it back on the next, and MapKit, fading the old one out, would show two.
-        guard let first = markers.first, proxy.convert(first.coordinate.location, to: .local) != nil else {
+        guard let first = markers.first, let firstRaw = proxy.convert(first.coordinate.location, to: .local) else {
             return canvas.labelMemory.sides
         }
         let sight = CGRect(origin: .zero, size: canvas.mapSize).insetBy(dx: -100, dy: -100)
-        let point = { (coordinate: Coordinate) in proxy.convert(coordinate.location, to: .local).flatMap { sight.contains($0) ? $0 : nil } }
-        let square = { (centre: CGPoint, side: CGFloat) in CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+        let point = { (coordinate: Coordinate) in
+            proxy.convert(coordinate.location, to: .local).flatMap { sight.contains($0) ? $0 : nil }
         }
+        let square = { (centre: CGPoint, side: CGFloat) in
+            CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+        }
+        var markerPoints: [CGPoint?] = []
+        markerPoints.reserveCapacity(markers.count)
+        var chosenIndex: Int?
+        var obstacles: [CGRect] = []
+        obstacles.reserveCapacity(markers.count + canvas.visibleStations.count + 1)
         // The chosen train is drawn 1.3 times as large.
-        let trainFrames = markers.compactMap { marker in
-            point(marker.coordinate).map { square($0, TrainCapsule.size * scale * (marker.id == chosen ? 1.3 : 1)) }
+        for (index, marker) in markers.enumerated() {
+            let centre = index == 0 ? (sight.contains(firstRaw) ? firstRaw : nil) : point(marker.coordinate)
+            markerPoints.append(centre)
+            let isChosen = marker.id == chosen
+            if isChosen { chosenIndex = index }
+            if let centre {
+                obstacles.append(square(centre, TrainCapsule.size * scale * (isChosen ? 1.3 : 1)))
+            }
         }
-        var obstacles =
-            trainFrames + canvas.visibleStations.compactMap { point($0.station.coordinate) }.map { square($0, StationMarker.cityTapSize) }
+        let chosenStandingStation = chosenIndex.flatMap { markers[$0].look.standingAt }
+        var standingStationCentre: CGPoint?
+        var standingStationChecked = false
+        for item in canvas.visibleStations {
+            let centre = point(item.station.coordinate)
+            if item.index == chosenStandingStation {
+                standingStationCentre = centre
+                standingStationChecked = true
+            }
+            if let centre {
+                obstacles.append(square(centre, StationMarker.cityTapSize))
+            }
+        }
         // The “Vievis ›” chip over a chosen train that stands at a station: its annotation hangs
         // above the station, about 120 points wide.
-        if let chosen = markers.first(where: { $0.id == chosen }), let station = chosen.look.standingAt,
-            let coordinate = store.timetable?.stations[station].coordinate, let centre = point(coordinate)
-        {
-            let height = 44 + 22 * markerStyle.scale
-            obstacles.append(CGRect(x: centre.x - 60, y: centre.y - height, width: 120, height: height))
+        if let station = chosenStandingStation {
+            let centre =
+                standingStationChecked
+                ? standingStationCentre
+                : (store.timetable?.stations[station].coordinate).flatMap(point)
+            if let centre {
+                let height = 44 + 22 * markerStyle.scale
+                obstacles.append(CGRect(x: centre.x - 60, y: centre.y - height, width: 120, height: height))
+            }
         }
-        let labelled = markers.filter { $0.id == chosen } + markers.filter { $0.id != chosen }
         var ids: [TrainState.ID] = []
         var labels: [LabelPlacer.Label] = []
-        for marker in labelled {
-            guard let destination = marker.look.destination, let size = canvas.labelSizes[destination],
-                let centre = point(marker.coordinate)
-            else { continue }
+        ids.reserveCapacity(markers.count)
+        labels.reserveCapacity(markers.count)
+        let appendLabel = { (index: Int) in
+            let marker = markers[index]
+            guard let centre = markerPoints[index], let destination = marker.look.destination,
+                let size = canvas.labelSizes[destination]
+            else { return }
             ids.append(marker.id)
             labels.append(LabelPlacer.Label(centre: centre, size: size, preferred: canvas.labelMemory.sides[marker.id]))
+        }
+        if let chosenIndex {
+            appendLabel(chosenIndex)
+        }
+        for index in markers.indices where index != chosenIndex {
+            appendLabel(index)
         }
         let sides = LabelPlacer.place(labels, gaps: TrainLabel.gaps(scale: scale), obstacles: obstacles)
         let placed = Dictionary(uniqueKeysWithValues: zip(ids, sides).compactMap { id, side in side.map { (id, $0) } })

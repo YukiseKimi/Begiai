@@ -8,12 +8,13 @@ struct LineRow: View {
     let trainsNow: Int
     let starred: Bool
     @Environment(\.linePalette) private var palette
+    @ScaledMetric(relativeTo: .body) private var barHeight: CGFloat = 28
 
     var body: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 2)
                 .fill(palette.color(forLine: line))
-                .frame(width: 5, height: 28)
+                .frame(width: 5, height: barHeight)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name)

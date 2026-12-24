@@ -25,11 +25,19 @@ struct DisplaySettings: View {
     var body: some View {
         Section {
             Toggle(isOn: $larger) {
-                Text(.displayLarger)
+                Label {
+                    Text(.displayLarger)
+                } icon: {
+                    Image(systemName: "plus.magnifyingglass")
+                }
             }
             .accessibilityIdentifier(A11yID.About.largerMarkers)
             Toggle(isOn: $highContrast) {
-                Text(.displayHighContrast)
+                Label {
+                    Text(.displayHighContrast)
+                } icon: {
+                    Image(systemName: "circle.lefthalf.filled")
+                }
             }
             .accessibilityIdentifier(A11yID.About.highContrast)
         } header: {

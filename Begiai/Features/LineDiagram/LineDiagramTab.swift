@@ -21,7 +21,8 @@ struct LineDiagramTab: View {
                         insets in
                         // The diagram stops at its safe area, short of the tab strip on the right
                         // of the open Duo held wide, so the inset is from that safe area's edge.
-                        LineDiagramPage(store: store, state: diagramState, selection: $selection, tapCloses: selection != nil)
+                        LineDiagramPage(store: store, state: diagramState, selection: $selection)
+                            .environment(\.diagramTapCloses, selection != nil)
                             .safeAreaPadding(.trailing, insets.trailing)
                     } panel: {
                         if let station = selection {
@@ -33,7 +34,8 @@ struct LineDiagramTab: View {
                         }
                     }
                 } else {
-                    LineDiagramPage(store: store, state: diagramState, selection: $selection, tapCloses: false)
+                    LineDiagramPage(store: store, state: diagramState, selection: $selection)
+                        .environment(\.diagramTapCloses, false)
                 }
             }
             // The sheet holds the page only on a narrow screen: a fold or an unfold moves the page
@@ -43,7 +45,9 @@ struct LineDiagramTab: View {
                     .presentationDetents([.medium, .large])
             }
         } else {
-            TimetableUnavailable(state: store.state)
+            TimetableUnavailable(state: store.state) {
+                await store.reload()
+            }
         }
     }
 
@@ -83,6 +87,29 @@ private final class LineDiagramState {
     /// Where the pages are as they slide, for the chips alone: the pages do not read it, so they
     /// are not drawn again on each frame of a slide.
     let progress = PageProgress()
+    /// Cached daily frequencies for `(revision, day)`, keyed by line index, so 1 Hz train updates
+    /// do not re-scan and re-sort the full day's trips on every tick.
+    @ObservationIgnored private var frequencyCacheKey: FrequencyCacheKey?
+    @ObservationIgnored private var frequencyCache: [Int: LineFrequency] = [:]
+
+    func frequency(of lineID: Int, on day: ServiceDate, revision: Int, engine: MotionEngine) -> LineFrequency {
+        let key = FrequencyCacheKey(revision: revision, day: day)
+        if frequencyCacheKey != key {
+            frequencyCacheKey = key
+            frequencyCache.removeAll(keepingCapacity: true)
+        }
+        if let cached = frequencyCache[lineID] {
+            return cached
+        }
+        let computed = engine.frequency(of: lineID, on: day)
+        frequencyCache[lineID] = computed
+        return computed
+    }
+}
+
+private struct FrequencyCacheKey: Equatable {
+    let revision: Int
+    let day: ServiceDate
 }
 
 /// Where the Line Diagram keeps the name of the last line the rider looked at; a name stays the
@@ -111,10 +138,8 @@ private struct LineDiagramPage: View {
     let store: TimetableStore
     @Bindable var state: LineDiagramState
     @Binding var selection: Int?
-    /// True where a tap away from the trains and stations closes the open page: in the column,
-    /// as a tap on the map closes the map's page. A sheet closes on such a tap by itself.
-    let tapCloses: Bool
     @Environment(\.timeSource) private var time
+    @Environment(\.scenePhase) private var scenePhase
     @SceneStorage(ChosenLine.key) private var sceneChosenName = ""
     @AppStorage(ChosenLine.key) private var persistedChosenName = ""
     @Query private var stars: [Star]
@@ -138,10 +163,14 @@ private struct LineDiagramPage: View {
         persistedChosenName = name
     }
 
+    private var isPaused: Bool {
+        scenePhase != .active || time.isPinned
+    }
+
     var body: some View {
         // A fixed start: from `.now`, each drawing would start a new schedule, and its tick
-        // would change on every drawing.
-        TimelineView(.periodic(from: Self.tickStart, by: 1)) { context in
+        // would change on every drawing. Paused while backgrounded or on a pinned clock.
+        TimelineView(PausablePeriodicSchedule(start: Self.tickStart, interval: 1, paused: isPaused)) { context in
             let day = ServiceDate(time.now)
             // Until the lines of a new timetable are worked out, the old ones are not shown.
             let current = state.workedOut == store.revision
@@ -167,7 +196,7 @@ private struct LineDiagramPage: View {
                                     lineID: line.id, lineName: line.name, store: store, day: day,
                                     state: state, current: current,
                                     neighbours: Neighbours(of: line, in: lines),
-                                    selection: $selection, tapCloses: tapCloses, focusedLine: focus, choose: choose
+                                    selection: $selection, focusedLine: focus, choose: choose
                                 )
                                 .containerRelativeFrame(.horizontal)
                                 // Only the chosen line's page is read out and found by the journeys;
@@ -227,11 +256,13 @@ private struct LineDiagramPage: View {
             // The lines and trains are worked out on the timeline's tick, not on `now`: the clock
             // reads a new time on each drawing, so `now` would work them out again on every
             // drawing their own change causes, and the diagram would never stop drawing.
-            // A line's star changes on the map's tab; the lines take it at their next tick.
             .onChange(of: DiagramMoment(revision: store.revision, tick: context.date), initial: true) {
                 update(at: time.now)
             }
             .onChange(of: chosenName) {
+                update(at: time.now)
+            }
+            .onChange(of: stars.names(.line)) {
                 update(at: time.now)
             }
         }
@@ -258,7 +289,7 @@ private struct LineDiagramPage: View {
             }
         }
         if latestPlaced != state.placed { state.placed = latestPlaced }
-        state.workedOut = store.revision
+        if state.workedOut != store.revision { state.workedOut = store.revision }
     }
 }
 
@@ -286,16 +317,17 @@ private struct LinePage: View {
     let current: Bool
     let neighbours: Neighbours
     @Binding var selection: Int?
-    let tapCloses: Bool
     var focusedLine: AccessibilityFocusState<String?>.Binding
     let choose: ChooseLine
     @Environment(\.linePalette) private var palette
+    @Environment(\.diagramTapCloses) private var tapCloses
 
     var body: some View {
         ScrollView {
             if let engine = store.engine {
                 LineFacts(
-                    name: lineName, frequency: engine.frequency(of: lineID, on: day),
+                    name: lineName,
+                    frequency: state.frequency(of: lineID, on: day, revision: store.revision, engine: engine),
                     staleSince: engine.timetable.staleSince(on: day), neighbours: neighbours,
                     focusedLine: focusedLine, choose: choose)
                 LineSpine(
@@ -307,6 +339,12 @@ private struct LinePage: View {
         .contentShape(.rect)
         .gesture(TapGesture().onEnded { selection = nil }, isEnabled: tapCloses)
     }
+}
+
+extension EnvironmentValues {
+    /// True where a tap away from the trains and stations closes the open page: in the column,
+    /// as a tap on the map closes the map's page. A sheet closes on such a tap by itself.
+    @Entry fileprivate var diagramTapCloses = false
 }
 
 /// The lines before and after a line, in the order of the chips.
@@ -327,6 +365,33 @@ private struct DiagramMoment: Equatable {
     let revision: Int
     /// The timeline's tick: it stays the same between ticks, however often the diagram draws.
     let tick: Date
+}
+
+/// A periodic schedule anchored to a fixed date that yields one fixed entry while paused.
+private nonisolated struct PausablePeriodicSchedule: TimelineSchedule, Sendable {
+    let start: Date
+    let interval: TimeInterval
+    let paused: Bool
+
+    struct Entries: Sequence, IteratorProtocol, Sendable {
+        var periodic: PeriodicTimelineSchedule.Entries?
+        var single: Date?
+
+        mutating func next() -> Date? {
+            if let date = single {
+                single = nil
+                return date
+            }
+            return periodic?.next()
+        }
+    }
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
+        guard !paused else { return Entries(periodic: nil, single: start) }
+        return Entries(
+            periodic: PeriodicTimelineSchedule(from: start, by: interval).entries(from: startDate, mode: mode),
+            single: nil)
+    }
 }
 
 /// The chosen line's name, how often its trains leave, and the notes on what the diagram shows.

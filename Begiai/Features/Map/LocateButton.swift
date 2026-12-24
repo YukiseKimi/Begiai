@@ -12,6 +12,8 @@ struct LocateButton: View {
     /// The followed train, which the map lets go when it goes to the rider.
     @Binding var following: TrainState.ID?
     @State private var session: CLServiceSession?
+    @State private var locateTrigger = 0
+    @State private var deniedTrigger = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -20,10 +22,12 @@ struct LocateButton: View {
                 locationNote = note
                 // The note is at the top of the panel's list, which a Small panel hides.
                 if panelHeight == .peek { panelHeight = .half }
+                deniedTrigger += 1
                 return
             }
             if session == nil { session = CLServiceSession(authorization: .whenInUse) }
             following = nil
+            locateTrigger += 1
             // With Reduce Motion the map jumps to the rider instead of flying there.
             withAnimation(reduceMotion ? nil : .default) {
                 position = .userLocation(fallback: position.followsUserLocation ? .automatic : position)
@@ -33,6 +37,8 @@ struct LocateButton: View {
         }
         .buttonStyle(.plain)
         .glassEffect(in: .circle)
+        .sensoryFeedback(.selection, trigger: locateTrigger)
+        .sensoryFeedback(.warning, trigger: deniedTrigger)
         .accessibilityLabel(Text(.mapLocate))
         .accessibilityShowsLargeContentViewer {
             Label {
@@ -63,6 +69,7 @@ struct MapCircleLabel: View {
         var body: some View {
             Image(systemName: systemName)
                 .font(.title3)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: size, height: size)
                 // A plain button takes taps only on the symbol: the whole circle takes them.
                 .contentShape(.circle)

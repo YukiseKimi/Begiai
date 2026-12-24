@@ -26,6 +26,47 @@ public enum TrackStripes {
     }
 }
 
+/// Per-vertex degree shift per metre of lateral offset along a track's miter vector.
+public struct TrackOffsetVector: Sendable, Equatable {
+    public let latPerMetre: Double
+    public let lonPerMetre: Double
+
+    public init(latPerMetre: Double, lonPerMetre: Double) {
+        self.latPerMetre = latPerMetre
+        self.lonPerMetre = lonPerMetre
+    }
+}
+
+/// Precomputed per-vertex unit offset vectors for a track path, so scaling to any map zoom
+/// level requires only multiplication and addition with no trigonometry or square roots.
+public struct TrackOffsetGeometry: Sendable, Equatable {
+    public let path: [Coordinate]
+    public let vectors: [TrackOffsetVector]
+
+    public init(path: [Coordinate]) {
+        self.path = path
+        self.vectors = path.unitOffsetVectors()
+    }
+
+    /// Shifts every vertex by `metres` along its precomputed miter vector.
+    public func offset(by metres: Double) -> [Coordinate] {
+        guard path.count > 1, metres != 0 else { return path }
+        return path.indices.map { index in
+            let point = path[index]
+            let step = vectors[index]
+            return Coordinate(
+                latitude: point.latitude + step.latPerMetre * metres,
+                longitude: point.longitude + step.lonPerMetre * metres)
+        }
+    }
+
+    /// Computes multiple parallel offset paths by scaling the precomputed unit vectors.
+    public func offsets(by metresList: [Double]) -> [[Coordinate]] {
+        guard path.count > 1 else { return metresList.map { _ in path } }
+        return metresList.map { offset(by: $0) }
+    }
+}
+
 extension Array where Element == Coordinate {
     /// The line `metres` to the left of this one, or to the right when negative, as seen going
     /// from the first point to the last. Each point moves along the bisector of its two legs,
@@ -38,21 +79,13 @@ extension Array where Element == Coordinate {
     /// Computes multiple parallel offset paths in one pass, reusing per-vertex miter vectors and
     /// cosines across every stripe on a shared track.
     public func offsets(by metresList: [Double]) -> [[Coordinate]] {
-        guard count > 1 else { return metresList.map { _ in self } }
-        let vectors = unitOffsetVectors()
-        return metresList.map { metres in
-            guard metres != 0 else { return self }
-            return indices.map { index in
-                let point = self[index]
-                let step = vectors[index]
-                return Coordinate(
-                    latitude: point.latitude + step.latPerMetre * metres,
-                    longitude: point.longitude + step.lonPerMetre * metres)
-            }
-        }
+        TrackOffsetGeometry(path: self).offsets(by: metresList)
     }
 
-    private func unitOffsetVectors() -> [(latPerMetre: Double, lonPerMetre: Double)] {
+    /// Precomputes the per-vertex degree shift per metre of lateral offset along the path's
+    /// miter vectors. Returns an empty array for paths with fewer than two points.
+    public func unitOffsetVectors() -> [TrackOffsetVector] {
+        guard count > 1 else { return [] }
         let metresPerDegreeNorth = 111_320.0
         let cosines = map { cos($0.latitude * .pi / 180) }
         let legCount = count - 1
@@ -82,7 +115,9 @@ extension Array where Element == Coordinate {
         return indices.map { index in
             let incoming = index > 0 ? before[index - 1] ?? after[index - 1] : nil
             let outgoing = index < legCount ? after[index] ?? before[index] : nil
-            guard let first = incoming ?? outgoing, let second = outgoing ?? incoming else { return (0, 0) }
+            guard let first = incoming ?? outgoing, let second = outgoing ?? incoming else {
+                return TrackOffsetVector(latPerMetre: 0, lonPerMetre: 0)
+            }
             var east = first.east + second.east
             var north = first.north + second.north
             let length = (east * east + north * north).squareRoot()
@@ -96,10 +131,9 @@ extension Array where Element == Coordinate {
                 (east, north) = (first.north, -first.east)
                 miter = 2
             }
-            return (
+            return TrackOffsetVector(
                 latPerMetre: north * miter / metresPerDegreeNorth,
-                lonPerMetre: east * miter / (metresPerDegreeNorth * cosines[index])
-            )
+                lonPerMetre: east * miter / (metresPerDegreeNorth * cosines[index]))
         }
     }
 }

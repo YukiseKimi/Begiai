@@ -67,7 +67,11 @@ struct AboutSheet: View {
                         .accessibilityIdentifier(A11yID.About.timetableDate)
                     }
                     Link(destination: Self.gtfs) {
-                        Text(.aboutSourceTimetable)
+                        Label {
+                            Text(.aboutSourceTimetable)
+                        } icon: {
+                            Image(systemName: "arrow.up.right.square")
+                        }
                     }
                     .speaksAsLink()
                     .accessibilityIdentifier(A11yID.About.source)
