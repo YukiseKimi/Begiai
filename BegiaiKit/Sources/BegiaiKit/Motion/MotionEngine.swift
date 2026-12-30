@@ -54,7 +54,7 @@ public struct MotionEngine: Sendable {
     /// calling at that station.
     let callsByStation: [[(trip: Int, stop: Int)]]
     private let schedules: [(arrivals: [Double], departures: [Double])]
-    private let tripWindows: [(start: Double, end: Double)]
+    let tripWindows: [(start: Double, end: Double)]
     private let days = DayCache()
 
     public init(timetable: Timetable) {
