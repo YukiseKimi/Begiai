@@ -41,26 +41,33 @@ private struct StationDot: View {
     var body: some View {
         let diameter = StationMapRules.dotRadius(interchange: interchange, chosen: chosen) * 2
         if interchange {
-            Circle()
-                .fill(.background)
-                .stroke(.primary, lineWidth: chosen ? 2.5 : 2)
-                .frame(width: diameter, height: diameter)
-                .background {
-                    Circle()
-                        .stroke(.background, lineWidth: 2)
-                        .frame(width: diameter + 2, height: diameter + 2)
-                }
-                .overlay {
-                    Circle()
-                        .fill(.background)
-                        .stroke(.primary, lineWidth: chosen ? 2 : 1.5)
-                        .frame(width: chosen ? 8 : 7, height: chosen ? 8 : 7)
-                }
+            ZStack {
+                Circle()
+                    .fill(Color(.systemBackground))
+                    .frame(width: diameter + 3, height: diameter + 3)
+                Circle()
+                    .fill(chosen ? Color.accentColor : Color(.systemBackground))
+                    .strokeBorder(chosen ? Color.accentColor : Color.primary, lineWidth: chosen ? 2 : 1.5)
+                    .frame(width: diameter, height: diameter)
+                Image(systemName: "tram.fill")
+                    .font(.system(size: chosen ? 12 : 11, weight: .semibold))
+                    .foregroundStyle(chosen ? Color.white : Color.primary)
+            }
+            .accessibilityHidden(true)
         } else {
-            Circle()
-                .fill(.background)
-                .stroke(.primary, lineWidth: chosen ? 3 : 2)
-                .frame(width: diameter, height: diameter)
+            ZStack {
+                Circle()
+                    .fill(Color(.systemBackground))
+                    .frame(width: diameter + 2, height: diameter + 2)
+                Image(systemName: "tram.circle.fill")
+                    .font(.system(size: diameter, weight: .semibold))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(
+                        chosen ? Color.white : Color(.systemBackground),
+                        chosen ? Color.accentColor : Color.primary
+                    )
+            }
+            .accessibilityHidden(true)
         }
     }
 }

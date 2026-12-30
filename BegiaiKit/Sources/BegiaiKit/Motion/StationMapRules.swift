@@ -5,13 +5,13 @@ public enum StationMapRules {
     /// Vertical clearance in points between a station marker's dot edge and its label.
     public static let labelGap: CGFloat = 4
 
-    /// Visual radius in points of a station marker's dot for its interchange and selection state.
+    /// Visual radius in points of a station marker for its interchange hub and selection state.
     public static func dotRadius(interchange: Bool, chosen: Bool) -> CGFloat {
         switch (interchange, chosen) {
-        case (true, true): 8
-        case (true, false): 7
-        case (false, true): 7
-        case (false, false): 5
+        case (true, true): 11
+        case (true, false): 10
+        case (false, true): 9
+        case (false, false): 7.5
         }
     }
 
