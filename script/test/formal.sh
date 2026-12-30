@@ -86,7 +86,7 @@ if ((${#drift[@]})); then
   echo "RED formal · the models pass, but code they describe changed since they were last checked against it:"
   printf '  %s\n' "${drift[@]}"
   echo "  read the model against the code, change it if the code's steps changed, then move the blob in COVERAGE"
-  echo "  (git hash-object <file>) · see .claude/skills/verify-line-pages/SKILL.md"
+  echo "  (git hash-object <file>) · see Verification/ for the TLA+ model"
   exit 3
 fi
 echo "GREEN formal · $runs model runs (real passes, each broken variant fails) · $((SECONDS - start)) s"

@@ -7,13 +7,25 @@ import UIKit.UIGestureRecognizerSubclass
 /// stripes, label measurements, visible stations, and camera state.
 @Observable
 final class MapCanvasState {
-    var cameraHeading = 0.0
-    var cameraDistance = 400_000.0
-    /// The ground distance one point of the screen covers at its centre, in steps of a quarter
-    /// of a doubling, so the stripes are worked out again only when the zoom has moved a step.
+    /// Camera coordinates, distance, and raw pitch are read imperatively inside camera handlers
+    /// and `FollowedCameraTracker`, so keeping them ignored avoids re-evaluating `TrainsMap.body`
+    /// on every pan/zoom float change.
+    @ObservationIgnored var cameraCenter = MKCoordinateRegion.lithuania.center
+    @ObservationIgnored var cameraDistance = 400_000.0
+    @ObservationIgnored var cameraPitch = MapPerspective.flatPitch
+    /// Only flips on real 2D↔3D transitions so `.mapStyle` and controls stay idle during normal pans.
+    private(set) var is3D = false
+    /// Quantized heading observed by train markers; only mutates when map rotation moves noticeably.
+    private(set) var cameraHeading = 0.0
+    /// The ground distance one point of the screen covers at its centre, in steps of half a
+    /// doubling, updated when a zoom settles so gestures stay at full frame rate.
     var metresPerPoint = 1_000.0
     var mapSize = CGSize(width: 400, height: 800)
-    fileprivate var stripes: [TrackStripe] = []
+    fileprivate var casings: [TrackCasing] = []
+    fileprivate var singleStripes: [TrackStripe] = []
+    fileprivate var sharedStripes: [TrackStripe] = []
+    /// Cached line indices focused by the current selection, updated outside `View.body`.
+    fileprivate var activeLines: Set<Int>?
     /// The safe area past the map's trailing side, such as the status bar down the right of the
     /// open iPhone Duo. The buttons keep clear of it already, so it is not in their column inset.
     var safeTrailing: CGFloat = 0
@@ -23,6 +35,16 @@ final class MapCanvasState {
     /// The side each label had on the last frame. Not observed: the map writes it as it draws.
     @ObservationIgnored var labelMemory = LabelMemory()
     fileprivate var visibleStations: [VisibleStation] = []
+
+    func setPitch(_ pitch: Double) {
+        cameraPitch = pitch
+        is3D = MapPerspective.is3D(pitch: pitch)
+    }
+
+    func updateHeading(_ heading: Double) {
+        let delta = abs((heading - cameraHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
+        if delta >= 0.5 { cameraHeading = heading }
+    }
 
     func recordLabelSize(_ size: CGSize, for destination: String) {
         if labelSizes[destination] != size { labelSizes[destination] = size }
@@ -78,32 +100,18 @@ struct TrainsMap: View {
     let insets: EdgeInsets
     @Namespace private var mapScope
     @Environment(\.linePalette) private var palette
+    @Environment(\.markerStyle) private var markerStyle
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
-        let cityZoom = trains.cityZoom
-        // At country zoom a train standing at a station draws its ring, and a tap on that ring
-        // opens the station, so the station's own marker goes. Under the train its tap area
-        // would be the ring alone, too small for a finger or VoiceOver, and a larger one would
-        // take the taps around the train: MapKit gives a touch to the annotation whose frame
-        // holds it.
-        let underTrains = cityZoom ? Set<Int>() : trains.standingStations
         let open = MapOpener(selection: $selection, panelHeight: $panelHeight)
+        let casingTint = casingColor
         MapReader { proxy in
             Map(position: $position, scope: mapScope) {
                 UserAnnotation()
-                ForEach(canvas.stripes) { stripe in
-                    MapPolyline(coordinates: stripe.coordinates)
-                        .stroke(stripe.color, style: stripe.style)
-                }
-                ForEach(canvas.visibleStations.filter { !underTrains.contains($0.index) }) { item in
-                    Annotation("", coordinate: item.station.coordinate.location, anchor: .center) {
-                        StationMarker(
-                            name: item.station.name, station: item.index, chosen: selection == .station(item.index),
-                            compact: !cityZoom, open: open)
-                    }
-                    .annotationTitles(.hidden)
-                }
+                TracksLayer(canvas: canvas, casingTint: casingTint)
+                StationsLayer(trains: trains, canvas: canvas, selection: selection, open: open)
                 TrainsLayer(
                     store: store, trains: trains, canvas: canvas, selection: $selection, proxy: proxy, open: open)
             }
@@ -118,17 +126,22 @@ struct TrainsMap: View {
                     if panelHeight != .peek { panelHeight = .peek }
                 }
             )
-            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .mapStyle(
+                .standard(
+                    elevation: canvas.is3D ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll)
+            )
             .mapControls {
                 MapScaleView()
             }
             .accessibilityIdentifier(A11yID.Map.page)
             .onMapCameraChange { context in
                 trains.look(at: context.region, distance: context.camera.distance)
-                canvas.cameraHeading = context.camera.heading
+                canvas.cameraCenter = context.camera.centerCoordinate
+                canvas.updateHeading(context.camera.heading)
                 canvas.cameraDistance = context.camera.distance
+                canvas.setPitch(context.camera.pitch)
+                measureScale(with: proxy)
             }
-            .onMapCameraChange(frequency: .continuous) { _ in measureScale(with: proxy) }
             .onGeometryChange(for: CGSize.self) {
                 $0.size
             } action: { size in
@@ -140,16 +153,25 @@ struct TrainsMap: View {
             trains: trains, revision: store.revision, following: following, keepsZoomFor: keepsZoomFor,
             canvas: canvas, position: $position
         )
-        .onChange(of: canvas.metresPerPoint) { buildStripes() }
-        .onChange(of: differentiateWithoutColor) { buildStripes() }
-        .onChange(of: store.revision, initial: true) { buildStripes() }
+        .onChange(of: store.revision, initial: true) {
+            buildStaticTracks()
+            buildSharedStripes()
+            updateActiveLines()
+        }
+        .onChange(of: differentiateWithoutColor) {
+            buildStaticTracks()
+            buildSharedStripes()
+        }
+        .onChange(of: markerStyle.highContrast) { buildStaticTracks() }
+        .onChange(of: canvas.metresPerPoint) { buildSharedStripes() }
         .onChange(
-            of: StationRegionKey(revision: store.revision, cityZoom: cityZoom, selection: selection, region: trains.region),
+            of: StationRegionKey(revision: store.revision, cityZoom: trains.cityZoom, selection: selection, region: trains.region),
             initial: true
         ) {
             updateVisibleStations()
         }
         .onChange(of: selection, initial: true) { _, selection in
+            updateActiveLines()
             guard case .train(let id) = selection else { return trains.choose(nil) }
             trains.choose(id)
         }
@@ -162,12 +184,10 @@ struct TrainsMap: View {
         .safeAreaPadding(insets)
         .ignoresSafeArea()
         .overlay(alignment: .topTrailing) {
-            VStack(spacing: 10) {
-                LocateButton(
-                    position: $position, locationNote: $locationNote, panelHeight: $panelHeight, following: $following)
-                AboutButton(timetable: store.timetable)
-                MapCompass(scope: mapScope)
-            }
+            MapControlsStack(
+                timetable: store.timetable, canvas: canvas, position: $position, locationNote: $locationNote,
+                panelHeight: $panelHeight, following: $following, mapScope: mapScope
+            )
             .padding()
             // Beside the column, never under it. The inset counts from the screen's edge, and the
             // buttons stand inside the safe area, so the safe area is taken off it.
@@ -192,26 +212,56 @@ struct TrainsMap: View {
             CLLocation(latitude: left.latitude, longitude: left.longitude)
             .distance(from: CLLocation(latitude: right.latitude, longitude: right.longitude)) / 100
         guard metres > 0 else { return }
-        let step = pow(2, (log2(metres) * 4).rounded() / 4)
+        let step = pow(2, (log2(metres) * 2).rounded() / 2)
         if step != canvas.metresPerPoint { canvas.metresPerPoint = step }
     }
 
-    /// Works out the stripes for the tracks at the map's scale. A track with one line is a solid
-    /// line on the rail; on a shared track each line is a stripe of its own beside the others.
-    private func buildStripes() {
+    /// Updates the cached focused line set whenever selection or timetable revision changes.
+    private func updateActiveLines() {
+        guard let selection, let timetable = store.timetable else {
+            canvas.activeLines = nil
+            return
+        }
+        let lines: Set<Int> =
+            switch selection {
+            case .train(let id): MapFocus.activeLines(forTrainTrip: id.trip, in: timetable)
+            case .station(let station): MapFocus.activeLines(forStation: station, in: timetable)
+            }
+        canvas.activeLines = lines.isEmpty ? nil : lines
+    }
+
+    private var casingColor: Color {
+        let strong = markerStyle.highContrast || differentiateWithoutColor
+        if colorScheme == .dark {
+            return Color.black.opacity(strong ? 0.92 : 0.82)
+        }
+        return Color(red: 0.08, green: 0.11, blue: 0.16).opacity(strong ? 0.78 : 0.58)
+    }
+
+    /// Builds zoom-independent track layers: dark corridor casings and single-line tracks.
+    /// Never runs during pan or zoom gestures.
+    private func buildStaticTracks() {
+        let strongBorder = markerStyle.highContrast || differentiateWithoutColor
+        canvas.casings = store.tracks.map { track in
+            TrackCasing(
+                id: track.id, lines: track.lines, coordinates: track.coordinates,
+                width: TrackStripes.casingWidth(lineCount: track.lines.count, highContrast: strongBorder))
+        }
+        canvas.singleStripes = store.tracks.compactMap { track in
+            guard track.lines.count <= 1 else { return nil }
+            let line = track.lines.first ?? 0
+            return TrackStripe(
+                id: .init(track: track.id, line: line), color: palette.color(forLine: line),
+                coordinates: track.coordinates, width: TrackStripes.singleWidth, dash: [])
+        }
+    }
+
+    /// Builds side-by-side parallel stripes for shared corridors at the settled map scale.
+    private func buildSharedStripes() {
         let scale = canvas.metresPerPoint
         let useDashes = differentiateWithoutColor
-        // The store gives a new timetable its line colours, and the palette with them, so the
-        // stripes take their colours here, each time the revision moves.
-        canvas.stripes = store.tracks.flatMap { track in
-            guard track.lines.count > 1 else {
-                let line = track.lines.first ?? 0
-                return [
-                    TrackStripe(
-                        id: .init(track: track.id, line: line), color: palette.color(forLine: line),
-                        coordinates: track.coordinates, width: 3, dash: [])
-                ]
-            }
+        canvas.sharedStripes = store.tracks.flatMap { track -> [TrackStripe] in
+            guard track.lines.count > 1 else { return [] }
             let path = track.coordinates.map { Coordinate(latitude: $0.latitude, longitude: $0.longitude) }
             let metresList = TrackStripes.offsets(count: track.lines.count, along: path).map { $0 * scale }
             let shifted = path.offsets(by: metresList)
@@ -220,7 +270,7 @@ struct TrainsMap: View {
                     id: .init(track: track.id, line: line), color: palette.color(forLine: line),
                     coordinates: coords.map(\.location),
                     // A little wider than the spacing, so no map shows through between stripes.
-                    width: TrackStripes.width + 0.4,
+                    width: TrackStripes.sharedStripeWidth,
                     dash: useDashes ? TrackStripe.dashPattern(forSlot: palette.slot(of: line)) : [])
             }
         }
@@ -269,7 +319,8 @@ private struct FollowedCameraTracker: ViewModifier {
                     MapCamera(
                         centerCoordinate: coordinate.location,
                         distance: following == keepsZoomFor ? canvas.cameraDistance : min(canvas.cameraDistance, 25_000),
-                        heading: canvas.cameraHeading))
+                        heading: canvas.cameraHeading,
+                        pitch: canvas.cameraPitch))
             }
     }
 }
@@ -283,6 +334,59 @@ extension View {
             FollowedCameraTracker(
                 trains: trains, revision: revision, following: following, keepsZoomFor: keepsZoomFor,
                 canvas: canvas, position: position))
+    }
+}
+
+/// Static track casings and line stripes. Uses stable `ForEach` identities so toggling selection
+/// dims polylines in place instead of removing and re-adding every `MKPolyline` overlay.
+private struct TracksLayer: MapContent {
+    let canvas: MapCanvasState
+    let casingTint: Color
+
+    var body: some MapContent {
+        let activeLines = canvas.activeLines
+        ForEach(canvas.casings) { casing in
+            let highlighted = MapFocus.isTrackHighlighted(lines: casing.lines, activeLines: activeLines)
+            MapPolyline(coordinates: casing.coordinates)
+                .stroke(highlighted ? casingTint : casingTint.opacity(0.24), style: casing.style)
+        }
+        ForEach(canvas.singleStripes) { stripe in
+            let highlighted = MapFocus.isLineHighlighted(stripe.id.line, activeLines: activeLines)
+            MapPolyline(coordinates: stripe.coordinates)
+                .stroke(highlighted ? stripe.color : stripe.color.opacity(0.28), style: stripe.style)
+        }
+        ForEach(canvas.sharedStripes) { stripe in
+            let highlighted = MapFocus.isLineHighlighted(stripe.id.line, activeLines: activeLines)
+            MapPolyline(coordinates: stripe.coordinates)
+                .stroke(highlighted ? stripe.color : stripe.color.opacity(0.28), style: stripe.style)
+        }
+    }
+}
+
+/// Station annotations isolated from `TrainsMap.body` so `standingStations` changes do not
+/// re-evaluate track polylines.
+private struct StationsLayer: MapContent {
+    let trains: TrainsModel
+    let canvas: MapCanvasState
+    let selection: PageSelection?
+    let open: MapOpener
+
+    var body: some MapContent {
+        let cityZoom = trains.cityZoom
+        // At country zoom a train standing at a station draws its ring, and a tap on that ring
+        // opens the station, so the station's own marker goes. Under the train its tap area
+        // would be the ring alone, too small for a finger or VoiceOver, and a larger one would
+        // take the taps around the train: MapKit gives a touch to the annotation whose frame
+        // holds it.
+        let underTrains = cityZoom ? Set<Int>() : trains.standingStations
+        ForEach(canvas.visibleStations.filter { !underTrains.contains($0.index) }) { item in
+            Annotation("", coordinate: item.station.coordinate.location, anchor: .center) {
+                StationMarker(
+                    name: item.station.name, station: item.index, chosen: selection == .station(item.index),
+                    compact: !cityZoom, open: open)
+            }
+            .annotationTitles(.hidden)
+        }
     }
 }
 
@@ -300,16 +404,24 @@ private struct TrainsLayer: MapContent {
 
     var body: some MapContent {
         let cityZoom = trains.cityZoom
-        let moving = trains.moving(for: store.revision)
+        let allMoving = trains.moving(for: store.revision)
         let chosen = trains.chosen(for: store.revision)
-        let markers = moving.map(marker(of:))
+        // At city zoom, skip off-screen trains outside the padded region so 30 FPS frames only
+        // animate markers near the rider's viewport. Country zoom keeps every train rendered.
+        let visibleMoving: [TrainState] =
+            if cityZoom, let region = trains.region {
+                allMoving.filter { $0.id == chosen?.id || region.holds($0.coordinate) }
+            } else {
+                allMoving
+            }
+        let markers = visibleMoving.map(marker(of:))
         let placedLabels = cityZoom ? makePlacedLabels(of: markers, chosen: chosen?.id) : []
 
         ForEach(placedLabels) { item in
             Annotation("", coordinate: item.coordinate.location, anchor: item.anchor) {
                 MapTrainLabel(
                     destination: item.destination, heading: item.heading, train: item.id, open: open,
-                    shown: item.shown, canvas: canvas)
+                    shown: item.shown, dimmed: item.dimmed, canvas: canvas)
             }
             .annotationTitles(.hidden)
         }
@@ -342,7 +454,8 @@ private struct TrainsLayer: MapContent {
             let anchor = LabelPlacer.anchor(of: size ?? .zero, on: side, gaps: TrainLabel.gaps(scale: labelScale))
             return PlacedTrainLabel(
                 id: marker.id, coordinate: marker.coordinate, destination: destination,
-                heading: marker.look.heading, anchor: UnitPoint(x: anchor.x, y: anchor.y), shown: size != nil)
+                heading: marker.look.heading, anchor: UnitPoint(x: anchor.x, y: anchor.y), shown: size != nil,
+                dimmed: marker.look.dimmed)
         }
     }
 
@@ -364,7 +477,7 @@ private struct TrainsLayer: MapContent {
         }
         var obstacles =
             trainFrames + canvas.visibleStations.compactMap { point($0.station.coordinate) }.map { square($0, StationMarker.cityTapSize) }
-        // The “Vievis ›” chip over a chosen train that stands at a station: its annotation hangs
+        // The “Vievis” chip over a chosen train that stands at a station: its annotation hangs
         // above the station, about 120 points wide.
         if let chosen = markers.first(where: { $0.id == chosen }), let station = chosen.look.standingAt,
             let coordinate = store.timetable?.stations[station].coordinate, let centre = point(coordinate)
@@ -402,15 +515,19 @@ private struct TrainsLayer: MapContent {
         let standingName = standing.flatMap { index in
             store.timetable?.stations.indices.contains(index) == true ? store.timetable?.stations[index].name : nil
         }
+        let line = trip?.line ?? 0
+        let chosen = selection == .train(train.id)
+        let dimmed = !chosen && !MapFocus.isLineHighlighted(line, activeLines: canvas.activeLines)
+        let quantizedHeading = ((train.heading - canvas.cameraHeading) * 2).rounded() / 2
         return TrainMarker(
             coordinate: train.coordinate,
             look: TrainLook(
-                id: train.id, color: palette.color(forLine: trip?.line ?? 0), heading: train.heading - canvas.cameraHeading,
+                id: train.id, color: palette.color(forLine: line), heading: quantizedHeading,
                 destination: destination,
                 // One rule, the engine's, for the ring drawn and the ring tapped: a train boarding at
                 // its first station stands there as much as one halfway along its trip.
                 standingAt: standing, standingName: standingName,
-                stationChosen: standing.map { selection == .station($0) } ?? false, chosen: selection == .train(train.id)))
+                stationChosen: standing.map { selection == .station($0) } ?? false, chosen: chosen, dimmed: dimmed))
     }
 }
 
@@ -421,6 +538,7 @@ private struct PlacedTrainLabel: Identifiable {
     let heading: Double
     let anchor: UnitPoint
     let shown: Bool
+    let dimmed: Bool
 }
 
 /// Opens a train's or a station's page from the map, and raises a Small panel to half height
@@ -458,6 +576,8 @@ private struct TrainLook: Equatable {
     /// The rider chose the station the train stands at.
     let stationChosen: Bool
     let chosen: Bool
+    /// Softened when another line or station is focused on the map.
+    let dimmed: Bool
 }
 
 /// A train's marker. MapKit gives a touch on a train to the train, whatever its shape, so the
@@ -472,7 +592,8 @@ private struct MapTrain: View {
     var body: some View {
         TrainCapsule(
             color: look.color, heading: look.heading, destination: look.destination, atStation: look.standingAt != nil,
-            stationName: look.standingName, stationChosen: look.stationChosen, chosen: look.chosen, compact: compact
+            stationName: look.standingName, stationChosen: look.stationChosen, chosen: look.chosen, compact: compact,
+            dimmed: look.dimmed
         )
         .onTapGesture(coordinateSpace: .local) { point in
             // The same scale as the marker is drawn at, smaller at country zoom.
@@ -509,6 +630,7 @@ private struct MapTrainLabel: View {
     /// A tap on the label opens its train, as a tap on the marker does.
     let open: MapOpener
     let shown: Bool
+    let dimmed: Bool
     let canvas: MapCanvasState
 
     var body: some View {
@@ -518,14 +640,14 @@ private struct MapTrainLabel: View {
             } action: {
                 canvas.recordLabelSize($0, for: destination)
             }
-            .opacity(shown ? 1 : 0)
+            .opacity(shown ? (dimmed ? 0.45 : 1) : 0)
             .onTapGesture { open(.train(train)) }
             // The train's marker already says where it goes.
             .accessibilityHidden(true)
     }
 }
 
-/// “Vievis ›” over a chosen train that stands at a station: one tap opens the station's board.
+/// “Vievis” over a chosen train that stands at a station: one tap opens the station's board.
 private struct StationChip: View {
     let name: String
     let station: Int
@@ -535,22 +657,16 @@ private struct StationChip: View {
         Button {
             selection = .station(station)
         } label: {
-            Label {
-                Text(verbatim: name)
-            } icon: {
-                Image(systemName: "chevron.forward")
-                    .font(.caption.bold())
-            }
-            .labelStyle(IconAfterTitle())
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.regularMaterial, in: .capsule)
-            .overlay {
-                Capsule().stroke(.primary.opacity(0.25), lineWidth: 1)
-            }
-            .frame(minHeight: 44)
-            .contentShape(.rect)
+            Text(verbatim: name)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.regularMaterial, in: .capsule)
+                .overlay {
+                    Capsule().stroke(.primary.opacity(0.25), lineWidth: 1)
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityHint(Text(.boardStationHint))
@@ -558,13 +674,21 @@ private struct StationChip: View {
     }
 }
 
-/// The title, then the icon close after it: “Vievis ›”.
-private struct IconAfterTitle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 2) {
-            configuration.title
-            configuration.icon
-        }
+/// Dark border drawn beneath a single or shared track corridor so line colours separate from the map.
+private struct TrackCasing: Identifiable, Equatable {
+    let id: Int
+    let lines: [Int]
+    let coordinates: [CLLocationCoordinate2D]
+    let width: CGFloat
+
+    var style: StrokeStyle { StrokeStyle(lineWidth: width, lineCap: .butt, lineJoin: .round) }
+
+    static func == (lhs: TrackCasing, rhs: TrackCasing) -> Bool {
+        lhs.id == rhs.id && lhs.lines == rhs.lines && lhs.width == rhs.width
+            && lhs.coordinates.count == rhs.coordinates.count
+            && zip(lhs.coordinates, rhs.coordinates).allSatisfy {
+                $0.latitude == $1.latitude && $0.longitude == $1.longitude
+            }
     }
 }
 

@@ -3,8 +3,22 @@ import Foundation
 /// Rail that several lines share is drawn as one stripe per line, side by side, each
 /// `width` points wide, so the band grows with the number of lines.
 public enum TrackStripes {
-    /// The width of one line's stripe, in points.
+    /// The width of one line's stripe on a shared track, in points.
     public static let width = 2.0
+    /// The width of a single-line track stroke, in points.
+    public static let singleWidth = 3.0
+    /// Drawn stripe width on a shared track: a little wider than `width` so no map shows through
+    /// between adjacent stripes.
+    public static let sharedStripeWidth = width + 0.4
+
+    /// Width of the dark casing drawn beneath a track corridor of `lineCount` lines.
+    /// Frames the entire single or parallel band with a crisp border on each outer edge.
+    public static func casingWidth(lineCount: Int, highContrast: Bool = false) -> Double {
+        guard lineCount > 0 else { return 0 }
+        let border = highContrast ? 1.5 : 1.0
+        let bandWidth = lineCount == 1 ? singleWidth : Double(lineCount) * width + (sharedStripeWidth - width)
+        return bandWidth + 2 * border
+    }
 
     /// Where the centre of each of `count` stripes sits, in points left of the track's centre,
     /// in line order: right to left of the way the track's points run.

@@ -23,5 +23,6 @@ script/test.sh journey "${dark[@]}" --no-build
 code=$?
 xcrun simctl ui "$BEGIAI_SIM" appearance light
 [[ $code == 0 ]] || exit $code
-python3 -I "$HOME/.claude/skills/app-store-story-slides/scripts/check_slides.py" "$out"
+SLIDES_SCRIPTS_DIR="${SLIDES_SCRIPTS_DIR:-$HOME/.agents/skills/app-store-story-slides/scripts}"
+python3 -I "$SLIDES_SCRIPTS_DIR/check_slides.py" "$out"
 echo "shots: $out"

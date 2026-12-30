@@ -21,6 +21,7 @@ final class DuoJourney: JourneyCase {
         let column = ColumnScreen(journey: journey, identifier: A11yID.Map.column)
         column.expectOnTheRight()
         column.expectHolds(A11yID.Map.runningCount, "the running count")
+        map.expectControlsClearOfColumn(columnMinX: column.element.frame.minX)
 
         let destination = map.openFirstTrain()
         let train = TrainScreen(journey: journey)

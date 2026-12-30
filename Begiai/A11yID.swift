@@ -10,6 +10,8 @@ enum A11yID {
         static let station = "map.station"
         static let firstTrain = "map.firstTrain"
         static let locate = "map.locate"
+        static let perspective = "map.perspective"
+        static let fitNetwork = "map.fitNetwork"
         static let starredStation = "map.starredStation"
         static let stationChip = "map.stationChip"
         static let search = "map.search"
@@ -101,6 +103,8 @@ enum A11yID {
         Entry(id: Train.now, element: "where the train is now: its next stop, or the station it stands at", screen: "Train"),
         Entry(id: Train.source, element: "the Scheduled badge on a train's page", screen: "Train"),
         Entry(id: Map.locate, element: "the Locate button on the map", screen: "Map"),
+        Entry(id: Map.perspective, element: "the 3D/2D perspective button on the map", screen: "Map"),
+        Entry(id: Map.fitNetwork, element: "the button that fits all of Lithuania on the map", screen: "Map"),
         Entry(id: Map.firstTrain, element: "the first train on the night card", screen: "Map"),
         Entry(id: Map.station, element: "each station marker on the map", screen: "Map"),
         Entry(id: Map.starredStation, element: "each starred station with its next train, above the lines", screen: "Map"),

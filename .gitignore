@@ -7,6 +7,5 @@ DerivedData/
 captures/
 *.xcresult
 xcuserdata/
-.claude/worktrees/
 site/
 Store/Screenshots/runs/

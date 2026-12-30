@@ -379,7 +379,8 @@ struct MapScreen {
         let sight = clearOfThePanel(by: 40, file: file, line: line)
         // Beside a column the buttons at the top right stand where the spots are.
         let markers = journey.snapshotElements(identifiers: [
-            A11yID.Map.train, A11yID.Map.station, A11yID.Map.locate, A11yID.About.open,
+            A11yID.Map.train, A11yID.Map.station, A11yID.Map.perspective, A11yID.Map.fitNetwork,
+            A11yID.Map.locate, A11yID.About.open,
         ]).map { $0.frame.insetBy(dx: -30, dy: -30) }
         let size = journey.window.frame.size
         let spots = stride(from: 0.15, through: 0.6, by: 0.05).flatMap { x in
@@ -488,6 +489,39 @@ struct MapScreen {
 
     func tapLocate(file: StaticString = #filePath, line: UInt = #line) {
         journey.wait(for: journey.element(A11yID.Map.locate), "the Locate button", on: "Map", file: file, line: line).tap()
+    }
+
+    func togglePerspective(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.perspective), "the 3D/2D button", on: "Map", file: file, line: line).tap()
+    }
+
+    func expectPerspective(is3D: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let button = journey.wait(for: journey.element(A11yID.Map.perspective), "the 3D/2D button", on: "Map", file: file, line: line)
+        let expected = is3D ? "Switch to 2D map" : "Switch to 3D map"
+        let matched = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in button.label == expected }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [matched], timeout: 5), .completed,
+            "Map: the perspective button reads \(button.label), expected \(expected)", file: file, line: line)
+    }
+
+    func tapFitNetwork(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.fitNetwork), "the fit Lithuania button", on: "Map", file: file, line: line).tap()
+    }
+
+    func expectControlsClearOfColumn(columnMinX: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
+        for (id, name) in [
+            (A11yID.Map.perspective, "the 3D/2D button"),
+            (A11yID.Map.fitNetwork, "the fit Lithuania button"),
+            (A11yID.Map.locate, "the Locate button"),
+            (A11yID.About.open, "the About button"),
+        ] {
+            let button = journey.wait(for: journey.element(id), name, on: "Map", file: file, line: line)
+            XCTAssertTrue(button.isHittable, "Map: \(name) is not hittable beside the column", file: file, line: line)
+            XCTAssertLessThanOrEqual(
+                button.frame.maxX, columnMinX,
+                "Map: \(name) (\(button.frame.maxX)) overlaps the column (\(columnMinX))", file: file, line: line)
+        }
     }
 
     func expectLocationPrompt(file: StaticString = #filePath, line: UInt = #line) {
