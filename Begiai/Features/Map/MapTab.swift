@@ -25,6 +25,9 @@ struct MapTab: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var panelHeight: PanelHeight = .half
     @State private var panelTotal: CGFloat = 700
+    /// Shared `.peek` height in points, scaled with Dynamic Type so `panelClearance` and `LinePanel`
+    /// stay aligned at accessibility text sizes.
+    @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = 132
     /// What stands under the panel, such as the tab bar: the map runs under it, so the map keeps
     /// it clear too, and MapKit's Legal link shows above the panel.
     @State private var panelBase: CGFloat = 0
@@ -70,7 +73,8 @@ struct MapTab: View {
                                 selection: $selection, followControl: followControl, factsScroll: factsScroll,
                                 height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             MapPanelContent(
-                                engine: engine, diagrams: store.diagrams, now: now, settled: settled, timeline: timeline, color: color,
+                                engine: engine, diagrams: store.diagrams, now: now, settled: settled,
+                                settledLineDigest: trains.settledLineDigest, timeline: timeline, color: color,
                                 followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
                                 filter: filter, query: query, locationNote: $locationNote, stars: stars)
                         }
@@ -78,7 +82,7 @@ struct MapTab: View {
                 }
             } else {
                 ZStack(alignment: .bottom) {
-                    let panelClearance = store.state == .ready ? panelHeight.points(in: panelTotal) : 0
+                    let panelClearance = store.state == .ready ? panelHeight.points(in: panelTotal, peek: peekHeight) : 0
                     TrainsMap(
                         store: store, trains: trains, previewClock: previewClock, canvas: mapCanvas, position: $position,
                         panelRouter: panelRouter, selection: $selection, following: $following,
@@ -98,14 +102,15 @@ struct MapTab: View {
                         GeometryReader { proxy in
                             // The panel's heights are shares of this height, which its drag needs
                             // as a number, so a reader gives it rather than a layout.
-                            LinePanel(height: $panelHeight, total: proxy.size.height) {
+                            LinePanel(height: $panelHeight, total: proxy.size.height, peekHeight: peekHeight) {
                                 MapPanelHeader(
                                     engine: engine, now: now, running: settled.count, timeline: timeline, color: color,
                                     selection: $selection, followControl: followControl, factsScroll: factsScroll,
                                     height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             } content: {
                                 MapPanelContent(
-                                    engine: engine, diagrams: store.diagrams, now: now, settled: settled, timeline: timeline, color: color,
+                                    engine: engine, diagrams: store.diagrams, now: now, settled: settled,
+                                    settledLineDigest: trains.settledLineDigest, timeline: timeline, color: color,
                                     followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
                                     filter: filter, query: query,
                                     locationNote: $locationNote, stars: stars)
@@ -150,6 +155,10 @@ struct MapTab: View {
         }
         .onChange(of: previewClock.isExpanded) { _, expanded in
             if expanded, panelHeight == .full { panelHeight = .half }
+        }
+        .onChange(of: previewClock.isPreviewing) { _, previewing in
+            // Follow controls are hidden during preview mode, so release any active camera follow lock.
+            if previewing { following = nil }
         }
         .task {
             for await _ in NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange) {

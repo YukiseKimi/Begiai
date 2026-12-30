@@ -38,8 +38,13 @@ struct LineDetailHeader: View {
             }
         }
         .padding(.horizontal)
-        .onChange(of: LineFrequencyKey(line: line, day: ServiceDate(now), feedDate: engine.timetable.feedDate), initial: true) {
-            frequency = engine.frequency(of: line, on: ServiceDate(now))
+        .onChange(
+            of: LineFrequencyKey(line: line, day: ServiceDate(now), feedDate: engine.timetable.feedDate, visible: !factsScroll),
+            initial: true
+        ) {
+            if !factsScroll {
+                frequency = engine.frequency(of: line, on: ServiceDate(now))
+            }
         }
     }
 }

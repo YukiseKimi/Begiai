@@ -18,11 +18,20 @@ public enum StationMapRules {
     /// All station indices served by two or more distinct lines in `timetable`.
     public static func interchangeStations(in timetable: Timetable) -> Set<Int> {
         var linesByStation = Array(repeating: Set<Int>(), count: timetable.stations.count)
-        for trip in timetable.trips {
+        for trip in timetable.trips where timetable.lines.indices.contains(trip.line) {
             for stop in trip.stops where linesByStation.indices.contains(stop.station) {
                 linesByStation[stop.station].insert(trip.line)
             }
         }
+        var interchanges = Set<Int>()
+        for (station, lines) in linesByStation.enumerated() where lines.count >= 2 {
+            interchanges.insert(station)
+        }
+        return interchanges
+    }
+
+    /// Derives interchange station indices directly from precomputed per-station unique line lists.
+    public static func interchangeStations(fromLinesByStation linesByStation: [[Int]]) -> Set<Int> {
         var interchanges = Set<Int>()
         for (station, lines) in linesByStation.enumerated() where lines.count >= 2 {
             interchanges.insert(station)

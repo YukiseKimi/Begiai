@@ -84,7 +84,6 @@ struct DisplaySettings: View {
                 Text(.displayFollowsSystem)
             }
         }
-        .preferredColorScheme(appearance.colorScheme)
     }
 }
 
@@ -112,7 +111,8 @@ private struct MarkerStyleReader: ViewModifier {
     }
 }
 
-/// Reads the persisted map appearance and supplies it to the view hierarchy and enclosing window.
+/// Reads the persisted appearance override and applies it across the app's root window hierarchy
+/// (map, sheets, and panels) while publishing `mapAppearance` in the environment for popovers/sheets.
 private struct MapAppearanceReader: ViewModifier {
     @AppStorage(MapAppearance.storageKey) private var appearance = MapAppearance.system
 

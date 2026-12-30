@@ -59,9 +59,16 @@ struct StationMapRulesTests {
         // Kaunas (2) has two trips on line 0 only; Trakai (3) has one line; Unused Halt (4) has none.
         #expect(interchanges == [0, 1])
 
-        // Out-of-bounds station indices in malformed data are ignored safely.
+        // Out-of-bounds station and line indices in malformed data are ignored safely.
         var bad = timetable
         bad.trips[2].stops.append(TripStop(station: 99, arrival: 32_000, departure: 32_000, metres: 30_000))
+        bad.trips.append(
+            Trip(
+                id: "bad-line", code: "999", line: 99, shape: 0, service: 0,
+                stops: [
+                    TripStop(station: 2, arrival: 40_000, departure: 40_000, metres: 0),
+                    TripStop(station: 3, arrival: 41_000, departure: 41_000, metres: 10_000),
+                ]))
         #expect(StationMapRules.interchangeStations(in: bad) == [0, 1])
 
         // Empty timetable has no interchanges.

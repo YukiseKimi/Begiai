@@ -66,44 +66,40 @@ private struct StationDot: View {
 }
 
 /// Crisp cartographic station name placed beneath its marker dot with a Light/Dark adaptive halo.
-/// Hidden from VoiceOver because `StationMarker` already speaks the station name.
+/// Rendered via `Canvas` so map cartography draws in a single pass and never exposes duplicate
+/// `StaticText` nodes past `StationMarker`'s VoiceOver label.
 struct StationMapLabel: View {
     let name: String
     var prominent = false
+    let size: CGSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.markerStyle) private var markerStyle
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private static let horizontalPadding: CGFloat = 3
-    private static let verticalPadding: CGFloat = 2
+    private static let horizontalPadding: CGFloat = 4
+    private static let verticalPadding: CGFloat = 3
     /// Cartographic map labels cap Dynamic Type so hub names stay legible without covering tracks at AX sizes.
     private static let maximumTypeSize: DynamicTypeSize = .xxLarge
 
     var body: some View {
         let halo = haloColor
-        let labelFont: Font = .caption2.weight(prominent ? .bold : .semibold)
-        Text(verbatim: name)
-            .font(labelFont)
-            .foregroundStyle(.primary)
-            .lineLimit(1)
-            .fixedSize()
-            .background {
-                ZStack {
-                    Text(verbatim: name).offset(x: -1, y: 0)
-                    Text(verbatim: name).offset(x: 1, y: 0)
-                    Text(verbatim: name).offset(x: 0, y: -1)
-                    Text(verbatim: name).offset(x: 0, y: 1)
-                }
-                .font(labelFont)
-                .foregroundStyle(halo)
-                .lineLimit(1)
-                .fixedSize()
-                .shadow(color: halo, radius: 1.2)
-                .accessibilityHidden(true)
+        let foreground: Color = colorScheme == .dark ? .white : .black
+        let font = Font(Self.uiFont(prominent: prominent, dynamicTypeSize: dynamicTypeSize))
+        Canvas { context, canvasSize in
+            let centre = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
+            let haloText = context.resolve(Text(verbatim: name).font(font).foregroundStyle(halo))
+            let mainText = context.resolve(Text(verbatim: name).font(font).foregroundStyle(foreground))
+            context.drawLayer { layer in
+                layer.addFilter(.shadow(color: halo, radius: 1.2))
+                layer.draw(haloText, at: CGPoint(x: centre.x - 1, y: centre.y), anchor: .center)
+                layer.draw(haloText, at: CGPoint(x: centre.x + 1, y: centre.y), anchor: .center)
+                layer.draw(haloText, at: CGPoint(x: centre.x, y: centre.y - 1), anchor: .center)
+                layer.draw(haloText, at: CGPoint(x: centre.x, y: centre.y + 1), anchor: .center)
             }
-            .padding(.horizontal, Self.horizontalPadding)
-            .padding(.vertical, Self.verticalPadding)
-            .dynamicTypeSize(...Self.maximumTypeSize)
-            .accessibilityHidden(true)
+            context.draw(mainText, at: centre, anchor: .center)
+        }
+        .frame(width: size.width, height: size.height)
+        .accessibilityHidden(true)
     }
 
     private var haloColor: Color {
@@ -113,6 +109,13 @@ struct StationMapLabel: View {
         return Color.white.opacity(markerStyle.highContrast ? 1 : 0.96)
     }
 
+    private static func uiFont(prominent: Bool, dynamicTypeSize: DynamicTypeSize) -> UIFont {
+        let clamped = min(dynamicTypeSize, maximumTypeSize)
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(clamped))
+        let base = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
+        return UIFont.systemFont(ofSize: base.pointSize, weight: prominent ? .bold : .semibold)
+    }
+
     /// Measured screen size of this label at the current Dynamic Type size, used for collision
     /// filtering and `LabelPlacer` obstacles before annotations are laid out.
     static func measuredSize(
@@ -120,10 +123,7 @@ struct StationMapLabel: View {
         prominent: Bool,
         dynamicTypeSize: DynamicTypeSize
     ) -> CGSize {
-        let clamped = min(dynamicTypeSize, maximumTypeSize)
-        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(clamped))
-        let base = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
-        let font = UIFont.systemFont(ofSize: base.pointSize, weight: prominent ? .bold : .semibold)
+        let font = uiFont(prominent: prominent, dynamicTypeSize: dynamicTypeSize)
         let raw = (name as NSString).size(withAttributes: [.font: font])
         return CGSize(
             width: ceil(raw.width) + horizontalPadding * 2,
@@ -134,9 +134,15 @@ struct StationMapLabel: View {
 
 #Preview {
     VStack(spacing: 16) {
-        StationMapLabel(name: "Vilnius", prominent: true)
-        StationMapLabel(name: "Lentvaris", prominent: true)
-        StationMapLabel(name: "Paneriai", prominent: false)
+        StationMapLabel(
+            name: "Vilnius", prominent: true,
+            size: StationMapLabel.measuredSize(for: "Vilnius", prominent: true, dynamicTypeSize: .large))
+        StationMapLabel(
+            name: "Lentvaris", prominent: true,
+            size: StationMapLabel.measuredSize(for: "Lentvaris", prominent: true, dynamicTypeSize: .large))
+        StationMapLabel(
+            name: "Paneriai", prominent: false,
+            size: StationMapLabel.measuredSize(for: "Paneriai", prominent: false, dynamicTypeSize: .large))
     }
     .padding()
 }

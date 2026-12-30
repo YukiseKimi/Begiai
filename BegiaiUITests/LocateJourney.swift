@@ -67,6 +67,11 @@ final class LocateJourney: JourneyCase {
         map.scrubTimeline(toFraction: 0.35)
         map.expectStatusPillTime(not: "17:55")
 
+        let scrubbedLabel = map.statusPillLabel()
+        map.toggleScrubberPlay()
+        map.expectStatusPillLabel(changesFrom: scrubbedLabel)
+        map.toggleScrubberPlay()
+
         map.tapScrubberNow()
         map.expectStatusPill(time: "17:55")
     }

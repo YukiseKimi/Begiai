@@ -57,14 +57,14 @@ struct TimetableHistogramTests {
     }
 
     @Test(arguments: [
-        ServiceDate(year: 2026, month: 11, day: 17),
-        // Spring forward in Vilnius (2026-03-29) and the evening before.
-        ServiceDate(year: 2026, month: 3, day: 28),
-        ServiceDate(year: 2026, month: 3, day: 29),
-        // Fall back in Vilnius (2026-10-25).
-        ServiceDate(year: 2026, month: 10, day: 25),
+        (ServiceDate(year: 2026, month: 11, day: 17), 48),
+        // Spring forward eve (24h) and spring forward day (23h) in Vilnius.
+        (ServiceDate(year: 2026, month: 3, day: 28), 48),
+        (ServiceDate(year: 2026, month: 3, day: 29), 46),
+        // Fall back day (25h) in Vilnius.
+        (ServiceDate(year: 2026, month: 10, day: 25), 50),
     ])
-    func everyBucketMatchesEngineCountAtBucketMidpointAcrossDST(day: ServiceDate) throws {
+    func everyBucketMatchesEngineCountAtBucketMidpointAcrossDST(day: ServiceDate, expectedBuckets: Int) throws {
         let timetable = TinyTimetable.make(trips: [
             ("early", "1111111", 20 * 60, 2 * 3600),
             ("morning", "1111111", 7 * 3600 + 45 * 60, 10 * 3600 + 10 * 60),
@@ -73,15 +73,55 @@ struct TimetableHistogramTests {
         let engine = MotionEngine(timetable: timetable)
         let histogram = engine.histogram(on: day)
 
-        try #require(histogram.buckets.count == 48)
-        for bucket in 0..<48 {
-            let midpoint = day.timetableZero.addingTimeInterval((Double(bucket) + 0.5) * 1800)
+        try #require(histogram.buckets.count == expectedBuckets)
+        for bucket in 0..<expectedBuckets {
+            let midpoint = day.midnight.addingTimeInterval((Double(bucket) + 0.5) * 1800)
             let expected = engine.trains(at: midpoint).count
             #expect(
                 histogram.buckets[bucket] == expected,
                 "day \(day) bucket \(bucket): expected \(expected) active trains, got \(histogram.buckets[bucket])"
             )
         }
+    }
+
+    @Test(arguments: [
+        ServiceDate(year: 2026, month: 11, day: 17),
+        ServiceDate(year: 2026, month: 3, day: 29),
+        ServiceDate(year: 2026, month: 10, day: 25),
+    ])
+    func previewTimeRulesSpanCivilMidnightTo2359AcrossDST(day: ServiceDate) {
+        let start = day.midnight
+        let end = day.adding(days: 1).midnight.addingTimeInterval(-60)
+
+        let zero = PreviewTimeRules.date(forFraction: 0, on: day)
+        let one = PreviewTimeRules.date(forFraction: 1, on: day)
+        #expect(zero == start)
+        #expect(one == end)
+        #expect(Vilnius.clockText(for: zero) == "00:00")
+        #expect(Vilnius.clockText(for: one) == "23:59")
+        #expect(ServiceDate(zero) == day)
+        #expect(ServiceDate(one) == day)
+        #expect(PreviewTimeRules.fraction(of: start, on: day) == 0)
+        #expect(PreviewTimeRules.fraction(of: end, on: day) == 1)
+    }
+
+    @Test func fallBackEarlyMorningStaysIn00HourWhenSteppingAndPlaying() {
+        let fallBack = ServiceDate(year: 2026, month: 10, day: 25)
+        let earlyMorning = fallBack.midnight.addingTimeInterval(30 * 60)  // 00:30+03:00
+
+        #expect(Vilnius.clockText(for: earlyMorning) == "00:30")
+        #expect(PreviewTimeRules.fraction(of: earlyMorning, on: fallBack) > 0)
+        #expect(
+            PreviewTimeRules.stepped(from: earlyMorning, minutes: -15, on: fallBack)
+                == fallBack.midnight.addingTimeInterval(15 * 60))
+        #expect(
+            PreviewTimeRules.stepped(from: earlyMorning, minutes: 15, on: fallBack)
+                == fallBack.midnight.addingTimeInterval(45 * 60))
+        #expect(
+            PreviewTimeRules.advanced(from: earlyMorning, elapsedRealSeconds: 0, on: fallBack) == earlyMorning)
+        #expect(
+            PreviewTimeRules.advanced(from: earlyMorning, elapsedRealSeconds: 10, on: fallBack)
+                == fallBack.midnight.addingTimeInterval(35 * 60))
     }
 
     @Test(arguments: [0, 1, 15, 30, 480, 720, 1075, 1438, 1439])

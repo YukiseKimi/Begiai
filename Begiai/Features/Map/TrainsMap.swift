@@ -143,7 +143,6 @@ struct TrainsMap: View {
     @Namespace private var mapScope
     @Environment(\.linePalette) private var palette
     @Environment(\.markerStyle) private var markerStyle
-    @Environment(\.mapAppearance) private var mapAppearance
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -267,7 +266,6 @@ struct TrainsMap: View {
             if canvas.safeTrailing != $0 { canvas.safeTrailing = $0 }
         }
         .mapScope(mapScope)
-        .preferredColorScheme(mapAppearance.colorScheme)
     }
 
     /// Measures the ground under 100 points across the centre of the screen, so a rotated or
@@ -288,7 +286,7 @@ struct TrainsMap: View {
     /// Updates the cached focused line set whenever selection or timetable revision changes.
     private func updateActiveLines() {
         guard let selection, let timetable = store.timetable else {
-            canvas.activeLines = nil
+            if canvas.activeLines != nil { canvas.activeLines = nil }
             return
         }
         let lines: Set<Int> =
@@ -304,7 +302,8 @@ struct TrainsMap: View {
             case .line(let line):
                 MapFocus.activeLines(forLine: line, in: timetable)
             }
-        canvas.activeLines = lines.isEmpty ? nil : lines
+        let next = lines.isEmpty ? nil : lines
+        if canvas.activeLines != next { canvas.activeLines = next }
     }
 
     /// Frames a selected line corridor or centres a station chosen from panel lists/search.
@@ -383,8 +382,8 @@ struct TrainsMap: View {
     /// so `StationsLayer` and `TrainsLayer` reuse the cached lists without work in `body`.
     private func updateVisibleStations(with proxy: MapProxy) {
         guard let timetable = store.timetable else {
-            canvas.visibleStations = []
-            canvas.visibleStationLabels = []
+            if !canvas.visibleStations.isEmpty { canvas.visibleStations = [] }
+            if !canvas.visibleStationLabels.isEmpty { canvas.visibleStationLabels = [] }
             return
         }
         let region = trains.region ?? .lithuania
@@ -411,7 +410,7 @@ struct TrainsMap: View {
                 )
                 : nil
         }
-        canvas.visibleStations = visible
+        if canvas.visibleStations != visible { canvas.visibleStations = visible }
 
         let projected = projectStations(visible, in: region, with: proxy)
         let sight = CGRect(origin: .zero, size: canvas.mapSize).insetBy(dx: -120, dy: -120)
@@ -465,7 +464,7 @@ struct TrainsMap: View {
             (index: $0.index, centre: $0.obstacleCentre, size: $0.size, priority: $0.priority)
         }
         let allowed = StationMapRules.selectVisibleLabelIndices(candidates: candidates, padding: 6)
-        canvas.visibleStationLabels = prepared.compactMap { item in
+        let nextLabels: [VisibleStationLabel] = prepared.compactMap { item in
             guard allowed.contains(item.index) else { return nil }
             let anchor = StationMapRules.labelAnchor(textSize: item.size, dotRadius: item.dotRadius)
             return VisibleStationLabel(
@@ -478,6 +477,7 @@ struct TrainsMap: View {
                 anchor: UnitPoint(x: anchor.x, y: anchor.y)
             )
         }
+        if canvas.visibleStationLabels != nextLabels { canvas.visibleStationLabels = nextLabels }
     }
 
     private func projectStations(
@@ -591,8 +591,11 @@ private struct StationsLayer: MapContent {
         // a train stands on a station at country zoom. Rendered before markers so dots win touches.
         ForEach(canvas.visibleStationLabels) { label in
             Annotation("", coordinate: label.coordinate.location, anchor: label.anchor) {
-                StationMapLabel(name: label.name, prominent: label.prominent)
+                StationMapLabel(name: label.name, prominent: label.prominent, size: label.size)
                     .onTapGesture { open(.station(label.index)) }
+                    // The station's marker already speaks its name, so hide the decorative label
+                    // after the tap gesture (matching `MapTrainLabel`).
+                    .accessibilityHidden(true)
             }
             .annotationTitles(.hidden)
         }

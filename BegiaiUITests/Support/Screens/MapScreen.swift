@@ -135,19 +135,23 @@ struct MapScreen {
     }
 
     /// The trains above the panel that a tap opens: moving, so the tap opens the train and
-    /// not its station, and clear of every station marker, and of every standing train, which
-    /// covers its station's ring. Read from one snapshot (1 IPC).
+    /// not its station, and clear of every station marker, every standing train, and every floating
+    /// map HUD control. Read from one snapshot (1 IPC).
     private func movingTrainsAboveThePanel(file: StaticString, line: UInt) -> [TrainMark] {
         journey.wait(for: journey.element(A11yID.Map.train), "a train", on: "Map", file: file, line: line)
         let sight = mapInSight(file: file, line: line)
-        let nodes = journey.snapshotElements(identifiers: [A11yID.Map.train, A11yID.Map.station])
-        let stations = nodes.filter { $0.identifier == A11yID.Map.station || Self.standsAt(node: $0) != nil }.map(\.frame)
+        let nodes = journey.snapshotElements(identifiers: [
+            A11yID.Map.train, A11yID.Map.station, A11yID.Map.statusPill,
+            A11yID.Map.locate, A11yID.Map.perspective, A11yID.Map.fitNetwork,
+            A11yID.Map.displayOptions, A11yID.About.open,
+        ])
+        let blocked = nodes.filter { $0.identifier != A11yID.Map.train || Self.standsAt(node: $0) != nil }.map(\.frame)
         return nodes.compactMap { node -> TrainMark? in
             guard node.identifier == A11yID.Map.train,
                 !node.frame.isEmpty,
                 sight.contains(centre(of: node.frame)),
                 Self.standsAt(node: node) == nil,
-                stations.allSatisfy({ !$0.intersects(node.frame) })
+                blocked.allSatisfy({ !$0.intersects(node.frame) })
             else { return nil }
             return TrainMark(label: node.label, frame: node.frame)
         }
@@ -451,8 +455,11 @@ struct MapScreen {
         journey.wait(for: journey.element(A11yID.Map.station), "a station", on: "Map", file: file, line: line)
         let sight = mapInSight(file: file, line: line)
         let stations = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.station).allElementsBoundByIndex
-        let trains = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.train).allElementsBoundByIndex.map(\.frame)
-        let clear = { (station: XCUIElement) in trains.allSatisfy { !$0.intersects(station.frame) } }
+        let blocked = journey.snapshotElements(identifiers: [
+            A11yID.Map.train, A11yID.Map.statusPill, A11yID.Map.locate,
+            A11yID.Map.perspective, A11yID.Map.fitNetwork, A11yID.Map.displayOptions, A11yID.About.open,
+        ]).map(\.frame)
+        let clear = { (station: XCUIElement) in blocked.allSatisfy { !$0.intersects(station.frame) } }
         guard let station = stations.first(where: { $0.isHittable && sight.contains(centre(of: $0.frame)) && clear($0) }) else {
             XCTFail("Map: no station shows above the panel", file: file, line: line)
             return ""
@@ -598,6 +605,25 @@ struct MapScreen {
         let start = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let target = timeline.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: target)
+    }
+
+    func statusPillLabel(file: StaticString = #filePath, line: UInt = #line) -> String {
+        journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line).label
+    }
+
+    func expectStatusPillLabel(changesFrom previous: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line)
+    {
+        let pill = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in pill.label != previous }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [changed], timeout: timeout), .completed,
+            "Map: the status pill stayed at \(pill.label), expected playback to advance past \(previous)",
+            file: file, line: line)
+    }
+
+    func toggleScrubberPlay(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.scrubberPlay), "the scrubber play button", on: "Map", file: file, line: line).tap()
     }
 
     func tapScrubberNow(file: StaticString = #filePath, line: UInt = #line) {

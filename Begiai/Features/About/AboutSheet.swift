@@ -41,6 +41,7 @@ struct AboutButton: View {
 struct AboutSheet: View {
     let timetable: Timetable?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.mapAppearance) private var mapAppearance
     @ScaledMetric(relativeTo: .body) private var bulletWidth: CGFloat = 11
     @ScaledMetric(relativeTo: .body) private var bulletHeight: CGFloat = 20
 
@@ -108,6 +109,7 @@ struct AboutSheet: View {
                 }
             }
         }
+        .preferredColorScheme(mapAppearance.colorScheme)
     }
 
     private static var version: String {

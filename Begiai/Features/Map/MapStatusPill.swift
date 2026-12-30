@@ -133,3 +133,13 @@ struct MapStatusPillLabel: View {
     }
     .padding()
 }
+
+extension PreviewClock.RunKind {
+    fileprivate var accessibilityStatus: LocalizedStringResource? {
+        switch self {
+        case .live: nil
+        case .paused: .mapScrubberPreviewValue
+        case .playing: .mapScrubberPlayingValue
+        }
+    }
+}

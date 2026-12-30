@@ -99,6 +99,8 @@ struct MapPanelContent: View {
     let now: Date
     /// The trains on the map, by the second.
     let settled: [TrainState]
+    /// Constant-time digest of active line assignments in `settled`.
+    let settledLineDigest: Int
     /// The chosen train's stops, and its line's colour.
     let timeline: TrainTimeline?
     let color: Color
@@ -139,7 +141,8 @@ struct MapPanelContent: View {
                 }
             case nil:
                 if query.searching {
-                    StationResults(engine: engine, now: now, settled: settled, query: query)
+                    StationResults(
+                        engine: engine, now: now, settled: settled, settledLineDigest: settledLineDigest, query: query)
                 } else if settled.isEmpty, let first = engine.firstTrain(after: now) {
                     VStack(spacing: 12) {
                         StaleNote(since: engine.timetable.staleSince(on: ServiceDate(now)))

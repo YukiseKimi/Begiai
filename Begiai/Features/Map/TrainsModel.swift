@@ -41,6 +41,8 @@ final class TrainsModel {
     private(set) var cityZoom = false
     private(set) var trainInSight = false
     private(set) var standingStations: Set<Int> = []
+    /// Constant-time digest of active line assignments in `settled`, updated once per settle.
+    private(set) var settledLineDigest = 0
     private(set) var region: MKCoordinateRegion?
     /// The longest frame at which a train in sight moves no more than half a point each frame.
     private(set) var frame = Duration.seconds(1)
@@ -129,6 +131,13 @@ final class TrainsModel {
         self.revision = revision
         settled = moving
         now = date
+        var hasher = Hasher()
+        for train in moving where engine.timetable.trips.indices.contains(train.trip) {
+            hasher.combine(engine.timetable.trips[train.trip].line)
+        }
+        hasher.combine(moving.count)
+        let digest = hasher.finalize()
+        if digest != settledLineDigest { settledLineDigest = digest }
         let latestStanding = Set(moving.compactMap { engine.standingStation(of: $0) })
         if latestStanding != standingStations { standingStations = latestStanding }
         lookForTrains()

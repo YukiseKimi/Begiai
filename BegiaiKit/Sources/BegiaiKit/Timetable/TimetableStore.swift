@@ -131,7 +131,7 @@ public final class TimetableStore {
         let engine = MotionEngine(timetable: timetable)
         return LoadedBundle(
             timetable: timetable, engine: engine, tracks: tracks, bigStations: engine.bigStations(),
-            interchangeStations: StationMapRules.interchangeStations(in: timetable),
+            interchangeStations: StationMapRules.interchangeStations(fromLinesByStation: engine.linesByStation),
             diagrams: LineDiagram.all(in: timetable), lineColours: timetable.lineColours(runs: runs))
     }
 }

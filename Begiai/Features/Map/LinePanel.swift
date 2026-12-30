@@ -39,20 +39,22 @@ enum PanelHeight: CaseIterable {
 struct LinePanel<Header: View, Content: View>: View {
     @Binding var height: PanelHeight
     let total: CGFloat
+    let peekHeight: CGFloat
     let header: Header
     let content: Content
     /// How far the finger has moved the panel. When the finger lifts, it goes back to 0 with the
     /// same spring as the new height, so the panel glides to its height and does not jump first.
     @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag: CGFloat = 0
-    @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = 132
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
-        height: Binding<PanelHeight>, total: CGFloat, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content
+        height: Binding<PanelHeight>, total: CGFloat, peekHeight: CGFloat = 132,
+        @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content
     ) {
         _height = height
         self.total = total
+        self.peekHeight = peekHeight
         self.header = header()
         self.content = content()
     }

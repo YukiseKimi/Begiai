@@ -64,9 +64,20 @@ struct StationResults: View {
     let engine: MotionEngine
     let now: Date
     let settled: [TrainState]
+    let settledLineDigest: Int
     let query: StationQuery
     @State private var stations: [FoundStation] = []
+    @State private var earliestNextDeparture: Date?
     @State private var lines: [FoundLine] = []
+
+    private var searchKey: SearchKey {
+        SearchKey(
+            queryRevision: query.revision,
+            minute: Int(now.timeIntervalSinceReferenceDate / 60),
+            departurePassed: earliestNextDeparture.map { now > $0 } ?? false,
+            feedDate: engine.timetable.feedDate,
+            digest: settledLineDigest)
+    }
 
     var body: some View {
         let isEmpty = stations.isEmpty && lines.isEmpty
@@ -74,8 +85,10 @@ struct StationResults: View {
             if !stations.isEmpty {
                 Section {
                     ForEach(stations) { station in
-                        StationResultRow(station: station)
-                            .listRowBackground(Color.clear)
+                        StationResultRow(
+                            index: station.index, name: station.name, lines: station.lines, nextTime: station.nextTime
+                        )
+                        .listRowBackground(Color.clear)
                     }
                 } header: {
                     if !lines.isEmpty {
@@ -104,14 +117,7 @@ struct StationResults: View {
                 .allowsHitTesting(isEmpty)
                 .accessibilityHidden(!isEmpty)
         }
-        .onChange(
-            of: SearchKey(
-                queryRevision: query.revision,
-                minute: Int(now.timeIntervalSinceReferenceDate / 60),
-                feedDate: engine.timetable.feedDate,
-                settledCount: settled.count),
-            initial: true
-        ) {
+        .onChange(of: searchKey, initial: true) {
             refresh()
         }
     }
@@ -120,15 +126,20 @@ struct StationResults: View {
         let text = query.text
         let stationIndices = StationSearch.matches(
             text, inFolded: engine.foldedStationNames, calls: engine.callsPerStation)
+        var earliest: Date?
         let nextStations = stationIndices.map { index in
             let lineDots =
                 engine.linesByStation.indices.contains(index)
                 ? Array(engine.linesByStation[index].prefix(6)) : []
-            let nextTime = engine.departures(from: index, at: now, limit: 1).first?.time.vilniusTime
+            let nextDeparture = engine.departures(from: index, at: now, limit: 1).first?.time
+            if let nextDeparture {
+                earliest = earliest.map { min($0, nextDeparture) } ?? nextDeparture
+            }
             return FoundStation(
-                index: index, name: engine.stationNames[index], lines: lineDots, nextTime: nextTime)
+                index: index, name: engine.stationNames[index], lines: lineDots, nextTime: nextDeparture?.vilniusTime)
         }
         if nextStations != stations { stations = nextStations }
+        if earliest != earliestNextDeparture { earliestNextDeparture = earliest }
 
         let summaries = engine.lineSummaries(at: now, trains: settled)
         let lineCount = engine.timetable.lines.count
@@ -151,8 +162,9 @@ struct StationResults: View {
 private struct SearchKey: Equatable {
     let queryRevision: Int
     let minute: Int
+    let departurePassed: Bool
     let feedDate: Int
-    let settledCount: Int
+    let digest: Int
 }
 
 /// A station matched by search, with up to six serving line indices and its next departure clock time.
@@ -175,19 +187,22 @@ private struct FoundLine: Identifiable, Equatable {
 }
 
 private struct StationResultRow: View {
-    let station: FoundStation
+    let index: Int
+    let name: String
+    let lines: [Int]
+    let nextTime: String?
     @Environment(\.mapPanelRouter) private var router
 
     var body: some View {
         Button {
             // The search raised the panel; at half height the map shows again beside the board.
-            router?.openStation(station.index, lowerPanel: true)
+            router?.openStation(index, lowerPanel: true)
         } label: {
-            StationResultLabel(name: station.name, lines: station.lines, nextTime: station.nextTime)
+            StationResultLabel(name: name, lines: lines, nextTime: nextTime)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: station.name))
-        .accessibilityValue(station.nextTime.map { Text(.searchNextDeparture(time: $0)) } ?? Text(verbatim: ""))
+        .accessibilityLabel(Text(verbatim: name))
+        .accessibilityValue(nextTime.map { Text(.searchNextDeparture(time: $0)) } ?? Text(verbatim: ""))
         .accessibilityHint(Text(.boardStationHint))
         .accessibilityIdentifier(A11yID.Map.searchResult)
     }
@@ -314,6 +329,7 @@ private struct LineResultLabel: View {
     VStack {
         StationSearchField(query: query, focused: $focused)
             .padding(.horizontal)
-        StationResults(engine: MotionEngine(timetable: timetable), now: .now, settled: [], query: query)
+        StationResults(
+            engine: MotionEngine(timetable: timetable), now: .now, settled: [], settledLineDigest: 0, query: query)
     }
 }

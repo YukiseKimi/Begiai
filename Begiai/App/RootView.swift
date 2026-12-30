@@ -39,9 +39,12 @@ struct RootView: View {
         .onChange(of: store.revision, initial: true) {
             trainRouter.openTrain = { train in
                 // The train opens on the map; a station open on the diagram closes.
+                // Line Diagram always shows live trains, so opening one from there returns the map to live time.
+                if tab != .map { previewClock.resetToLive() }
                 diagramStation = nil
-                let running = store.engine?.runningTrain(train, at: previewClock.currentDate(base: time)) != nil
-                openOnMap(train, keepingZoom: true, follow: running)
+                let effectiveNow = previewClock.currentDate(base: time)
+                let running = store.engine?.runningTrain(train, at: effectiveNow) != nil
+                openOnMap(train, keepingZoom: true, follow: running && !previewClock.isPreviewing)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
