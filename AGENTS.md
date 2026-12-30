@@ -47,6 +47,9 @@ and runs nothing: wait for that run (if a loop of groups started it, wait for th
 stop it. Run `script/test.sh check` before each commit. To check a journey for flakiness,
 repeat the journey with `script/test.sh journey`.
 
+Run journeys on one simulator at a time: two at once overload this Mac, and tests then fail on
+late pages or the 2-minute limit.
+
 ## Conventions
 
 - When you offer numbered options, give each a one-line recommendation and keep the numbers
