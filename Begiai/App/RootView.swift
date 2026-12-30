@@ -47,6 +47,7 @@ struct RootView: View {
         }
         .environment(\.linePalette, LinePalette(slots: store.lineColours))
         .markerStyleFromSettings()
+        .mapAppearanceFromSettings()
         // Open on the first launch; closing it marks the welcome as seen.
         .sheet(isPresented: $welcomeSeen[toShowIf: mayWelcome]) {
             WelcomeSheet()

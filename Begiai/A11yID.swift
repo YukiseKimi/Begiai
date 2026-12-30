@@ -12,6 +12,7 @@ enum A11yID {
         static let locate = "map.locate"
         static let perspective = "map.perspective"
         static let fitNetwork = "map.fitNetwork"
+        static let appearancePicker = "map.appearancePicker"
         static let starredStation = "map.starredStation"
         static let stationChip = "map.stationChip"
         static let search = "map.search"
@@ -105,6 +106,7 @@ enum A11yID {
         Entry(id: Map.locate, element: "the Locate button on the map", screen: "Map"),
         Entry(id: Map.perspective, element: "the 3D/2D perspective button on the map", screen: "Map"),
         Entry(id: Map.fitNetwork, element: "the button that fits all of Lithuania on the map", screen: "Map"),
+        Entry(id: Map.appearancePicker, element: "the Auto, Light and Dark map appearance picker", screen: "Map, About"),
         Entry(id: Map.firstTrain, element: "the first train on the night card", screen: "Map"),
         Entry(id: Map.station, element: "each station marker on the map", screen: "Map"),
         Entry(id: Map.starredStation, element: "each starred station with its next train, above the lines", screen: "Map"),

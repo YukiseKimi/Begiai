@@ -451,6 +451,78 @@
         }
       }
     },
+    "Display.Appearance" : {
+      "comment" : "Display settings: heading for the Auto, Light and Dark map appearance picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map appearance"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Žemėlapio išvaizda"
+          }
+        }
+      }
+    },
+    "Display.AppearanceAuto" : {
+      "comment" : "Display settings: option that follows the iPhone's Light or Dark appearance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Automatinis"
+          }
+        }
+      }
+    },
+    "Display.AppearanceDark" : {
+      "comment" : "Display settings: option that always shows the map in dark appearance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tamsus"
+          }
+        }
+      }
+    },
+    "Display.AppearanceLight" : {
+      "comment" : "Display settings: option that always shows the map in light appearance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Šviesus"
+          }
+        }
+      }
+    },
     "Display.FollowsSystem" : {
       "comment" : "About: under the display settings when the iOS setting Increase Contrast is on.",
       "extractionState" : "manual",

@@ -1,7 +1,27 @@
+import BegiaiKit
 import SwiftUI
 
-/// How the trains are drawn: larger, or with a strong outline. Each one is a toggle in About,
-/// and high contrast also follows the iOS setting Increase Contrast.
+extension MapAppearance {
+    /// The SwiftUI color scheme override for this appearance, or `nil` when following the system.
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .system: .displayAppearanceAuto
+        case .light: .displayAppearanceLight
+        case .dark: .displayAppearanceDark
+        }
+    }
+}
+
+/// How the trains are drawn: larger, or with a strong outline. Each one is a toggle in Display
+/// settings, and high contrast also follows the iOS setting Increase Contrast.
 struct MarkerStyle: Equatable {
     var larger = false
     var highContrast = false
@@ -14,16 +34,41 @@ struct MarkerStyle: Equatable {
 
 extension EnvironmentValues {
     @Entry var markerStyle = MarkerStyle()
+    @Entry var mapAppearance = MapAppearance.system
+}
+
+/// Segmented `Auto / Light / Dark` picker shared between About and the quick map popover.
+struct MapAppearancePicker: View {
+    @Binding var appearance: MapAppearance
+
+    var body: some View {
+        Picker(selection: $appearance) {
+            ForEach(MapAppearance.allCases) { option in
+                Text(option.title).tag(option)
+            }
+        } label: {
+            Text(.displayAppearance)
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .sensoryFeedback(.selection, trigger: appearance)
+        .accessibilityIdentifier(A11yID.Map.appearancePicker)
+    }
 }
 
 /// The Display section of About.
 struct DisplaySettings: View {
+    @AppStorage(MapAppearance.storageKey) private var appearance = MapAppearance.system
     @AppStorage(MarkerStyle.largerKey) private var larger = false
     @AppStorage(MarkerStyle.highContrastKey) private var highContrast = false
     @Environment(\.colorSchemeContrast) private var systemContrast
 
     var body: some View {
         Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(.displayAppearance)
+                MapAppearancePicker(appearance: $appearance)
+            }
             Toggle(isOn: $larger) {
                 Text(.displayLarger)
             }
@@ -39,13 +84,19 @@ struct DisplaySettings: View {
                 Text(.displayFollowsSystem)
             }
         }
+        .preferredColorScheme(appearance.colorScheme)
     }
 }
 
 extension View {
-    /// Gives the views inside the marker style that the rider set in About, with Increase Contrast.
+    /// Gives the views inside the marker style that the rider set in Display settings, with Increase Contrast.
     func markerStyleFromSettings() -> some View {
         modifier(MarkerStyleReader())
+    }
+
+    /// Gives the views inside the map appearance that the rider set in Display settings.
+    func mapAppearanceFromSettings() -> some View {
+        modifier(MapAppearanceReader())
     }
 }
 
@@ -58,5 +109,16 @@ private struct MarkerStyleReader: ViewModifier {
     func body(content: Content) -> some View {
         content.environment(
             \.markerStyle, MarkerStyle(larger: larger, highContrast: highContrast || systemContrast == .increased))
+    }
+}
+
+/// Reads the persisted map appearance and supplies it to the view hierarchy and enclosing window.
+private struct MapAppearanceReader: ViewModifier {
+    @AppStorage(MapAppearance.storageKey) private var appearance = MapAppearance.system
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.mapAppearance, appearance)
+            .preferredColorScheme(appearance.colorScheme)
     }
 }

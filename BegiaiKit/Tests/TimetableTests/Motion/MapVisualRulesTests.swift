@@ -1,5 +1,6 @@
 import BegiaiKit
 import BegiaiKitTestSupport
+import Foundation
 import Testing
 
 @Suite("Map visual rules", .sealed, .timeLimit(.minutes(1)))
@@ -83,5 +84,70 @@ struct MapVisualRulesTests {
         #expect(MapPerspective.toggledPitch(from: 45) == MapPerspective.flatPitch)
         #expect(MapPerspective.targetDistance(whenEntering3D: 400_000) == MapPerspective.maxTiltedDistance)
         #expect(MapPerspective.targetDistance(whenEntering3D: 18_000) == 18_000)
+    }
+
+    @Test func mapAppearancePersistsStableKeysAndFallsBackToSystem() {
+        #expect(MapAppearance.storageKey == "display.mapAppearance")
+        #expect(MapAppearance.allCases == [.system, .light, .dark])
+        #expect(MapAppearance.resolved(from: "system") == .system)
+        #expect(MapAppearance.resolved(from: "light") == .light)
+        #expect(MapAppearance.resolved(from: "dark") == .dark)
+        #expect(MapAppearance.resolved(from: nil) == .system)
+        #expect(MapAppearance.resolved(from: "sepia") == .system)
+    }
+
+    @Test func vilniusClockFormats24HourAcrossWinterSummerAndDST() throws {
+        // Winter (EET, UTC+2): 15:55 UTC -> 17:55 Vilnius (the sealed daytime clock).
+        #expect(Vilnius.clockText(for: SealedWorld.day) == "17:55")
+
+        // Summer (EEST, UTC+3): 15:55 UTC -> 18:55 Vilnius.
+        let summer = try #require(
+            Calendar(identifier: .gregorian).date(
+                from: DateComponents(timeZone: .gmt, year: 2026, month: 7, day: 15, hour: 15, minute: 55)))
+        #expect(Vilnius.clockText(for: summer) == "18:55")
+
+        // Midnight in Vilnius (22:00 UTC in winter -> 00:00 EET).
+        let midnight = try #require(
+            Calendar(identifier: .gregorian).date(
+                from: DateComponents(timeZone: .gmt, year: 2026, month: 11, day: 17, hour: 22, minute: 0)))
+        #expect(Vilnius.clockText(for: midnight) == "00:00")
+
+        // Spring-forward DST (2026-03-29): 00:59 UTC is 02:59 EET, 01:00 UTC jumps to 04:00 EEST.
+        let beforeSpring = try #require(
+            Calendar(identifier: .gregorian).date(
+                from: DateComponents(timeZone: .gmt, year: 2026, month: 3, day: 29, hour: 0, minute: 59)))
+        let afterSpring = try #require(
+            Calendar(identifier: .gregorian).date(
+                from: DateComponents(timeZone: .gmt, year: 2026, month: 3, day: 29, hour: 1, minute: 0)))
+        #expect(Vilnius.clockText(for: beforeSpring) == "02:59")
+        #expect(Vilnius.clockText(for: afterSpring) == "04:00")
+
+        // Fall-back DST (2026-10-25): 00:59 UTC is 03:59 EEST, 01:00 UTC falls back to 03:00 EET.
+        let beforeFall = try #require(
+            Calendar(identifier: .gregorian).date(
+                from: DateComponents(timeZone: .gmt, year: 2026, month: 10, day: 25, hour: 0, minute: 59)))
+        let afterFall = try #require(
+            Calendar(identifier: .gregorian).date(
+                from: DateComponents(timeZone: .gmt, year: 2026, month: 10, day: 25, hour: 1, minute: 0)))
+        #expect(Vilnius.clockText(for: beforeFall) == "03:59")
+        #expect(Vilnius.clockText(for: afterFall) == "03:00")
+    }
+
+    @Test(arguments: Array(stride(from: 0, to: 24 * 60, by: 37)))
+    func vilniusClockAlwaysMatchesCalendarHourAndMinute(minuteOfDay: Int) throws {
+        // Test across both winter and summer dates at every sampled offset.
+        for month in [1, 7] {
+            let base = try #require(
+                Calendar(identifier: .gregorian).date(
+                    from: DateComponents(timeZone: .gmt, year: 2026, month: month, day: 15, hour: 0, minute: 0)))
+            let instant = base.addingTimeInterval(TimeInterval(minuteOfDay * 60))
+            let text = Vilnius.clockText(for: instant)
+            let parts = Vilnius.calendar.dateComponents([.hour, .minute], from: instant)
+            let hour = try #require(parts.hour)
+            let minute = try #require(parts.minute)
+            let expected = "\(hour < 10 ? "0" : "")\(hour):\(minute < 10 ? "0" : "")\(minute)"
+            #expect(text == expected, "Expected \(expected) for \(instant), got \(text)")
+            #expect(text.count == 5)
+        }
     }
 }

@@ -55,3 +55,19 @@ public enum MapPerspective {
         min(currentDistance, maxTiltedDistance)
     }
 }
+
+/// The rider's chosen appearance override for the map and its HUD.
+public enum MapAppearance: String, CaseIterable, Identifiable, Sendable {
+    case system
+    case light
+    case dark
+
+    public static let storageKey = "display.mapAppearance"
+
+    public var id: Self { self }
+
+    /// Resolves a persisted raw value to a valid appearance, falling back to `.system`.
+    public static func resolved(from rawValue: String?) -> MapAppearance {
+        rawValue.flatMap(MapAppearance.init(rawValue:)) ?? .system
+    }
+}
