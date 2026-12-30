@@ -1352,19 +1352,19 @@
       }
     },
     "Map.Search" : {
-      "comment" : "Placeholder of the search field in the map panel that finds a station by name.",
+      "comment" : "Placeholder of the search field in the map panel that finds a station or line by name.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find a station"
+            "value" : "Find a station or line"
           }
         },
         "lt" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ieškoti stoties"
+            "value" : "Ieškoti stoties arba linijos"
           }
         }
       }
@@ -1388,19 +1388,37 @@
       }
     },
     "Map.SearchNone" : {
-      "comment" : "Shown in the map panel when no station's name holds the text typed in the search field.",
+      "comment" : "Shown in the map panel when neither a station nor a line matches the text typed in the search field.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No station found"
+            "value" : "No station or line found"
           }
         },
         "lt" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Stotis nerasta"
+            "value" : "Stotis ar linija nerasta"
+          }
+        }
+      }
+    },
+    "Map.SearchStations" : {
+      "comment" : "Section header for stations in unified search results when both stations and lines match.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stations"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stotys"
           }
         }
       }
@@ -1617,6 +1635,24 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Keisti skydelio aukštį"
+          }
+        }
+      }
+    },
+    "Search.NextDeparture" : {
+      "comment" : "Accessibility value on a station search result giving its next departure clock time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %1$(time)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kitas: %1$(time)@"
           }
         }
       }

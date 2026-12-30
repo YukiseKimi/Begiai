@@ -24,8 +24,9 @@ Generated from `Begiai/A11yID.swift` by `script/test.sh a11y`. Do not edit.
 | `map.station` | each station marker on the map | Map |
 | `map.starredStation` | each starred station with its next train, above the lines | Map |
 | `map.stationChip` | the station button over a chosen train that stands at a station | Map |
-| `map.search` | the field that finds a station, above the line filter | Map |
+| `map.search` | the field that finds a station or line, above the line filter | Map |
 | `map.searchResult` | each station found by the search field | Map |
+| `map.lineSearchResult` | each line found by the search field | Map |
 | `map.column` | the glass column that holds the panel beside the map on a wide screen | Map |
 | `map.trainGone` | the note that a linked train has finished its trip | Map |
 | `board.title` | the station name on its board | Board |

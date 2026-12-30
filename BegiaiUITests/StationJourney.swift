@@ -31,4 +31,34 @@ final class StationJourney: JourneyCase {
         }
         BoardScreen(journey: journey).expectBoard(of: station)
     }
+
+    @MainActor
+    func testTappingALineOpensItsDetailAndStopBoard() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+        let map = MapScreen(journey: journey)
+
+        let line = map.openTopLine()
+        let detail = LineDetailScreen(journey: journey)
+        detail.expectLine(line)
+
+        let stop = detail.openFirstStop()
+        let board = BoardScreen(journey: journey)
+        board.expectBoard(of: stop)
+        board.back()
+        map.expectNoPage()
+    }
+
+    @MainActor
+    func testUnifiedSearchFindsStationsAndLinesWithoutLithuanianLetters() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+        let map = MapScreen(journey: journey)
+
+        map.searchLine("siaul", expectingStation: "Šiauliai", andLinePrefix: "Šiauliai –")
+        let detail = LineDetailScreen(journey: journey)
+        detail.expectLine(containing: "Šiauliai")
+        detail.back()
+        map.expectNoPage()
+    }
 }

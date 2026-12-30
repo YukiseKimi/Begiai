@@ -26,6 +26,21 @@ struct MapScreen {
         return name
     }
 
+    /// Taps the top line row in the map panel to open its detail page, and returns the line's name.
+    @discardableResult
+    func openTopLine(file: StaticString = #filePath, line: UInt = #line) -> String {
+        let row = journey.wait(for: journey.element(A11yID.Map.lineName), "the top line", on: "Map", file: file, line: line)
+        let label = row.label
+        let name =
+            if let comma = label.range(of: ", ", options: .backwards) {
+                String(label[..<comma.lowerBound])
+            } else {
+                label
+            }
+        row.tap()
+        return name
+    }
+
     func showStarred(file: StaticString = #filePath, line: UInt = #line) {
         let filter = journey.wait(for: journey.element(A11yID.Map.filter), "the line filter", on: "Map", file: file, line: line)
         journey.wait(for: filter.buttons["Starred"], "the Starred segment", on: "Map", file: file, line: line).tap()
@@ -220,6 +235,32 @@ struct MapScreen {
         results.firstMatch.tap()
     }
 
+    /// Types into the unified search field, verifies both a matching station and a matching line
+    /// appear, and opens the matching line's detail page.
+    func searchLine(
+        _ query: String, expectingStation station: String, andLinePrefix linePrefix: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let field = journey.wait(for: journey.element(A11yID.Map.search), "the search field", on: "Map", file: file, line: line)
+        field.tap()
+        field.typeText(query)
+        let stations = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.searchResult)
+        let lines = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.lineSearchResult)
+        let settled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                stations.allElementsBoundByIndex.contains { $0.label == station }
+                    && lines.allElementsBoundByIndex.contains { $0.label.hasPrefix(linePrefix) }
+            }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [settled], timeout: 5), .completed,
+            "Map (search): \(query) found stations \(stations.allElementsBoundByIndex.map(\.label)) "
+                + "and lines \(lines.allElementsBoundByIndex.map(\.label)), expected \(station) and \(linePrefix)…",
+            file: file, line: line)
+        let target = lines.allElementsBoundByIndex.first { $0.label.hasPrefix(linePrefix) }
+        XCTAssertNotNil(target, "Map (search): no line result starting with \(linePrefix)", file: file, line: line)
+        target?.tap()
+    }
+
     /// The glass column that holds the panel beside the map on a wide screen, such as the open
     /// iPhone Duo. An iPhone has none: its panel is a sheet over the bottom of the map.
     var column: XCUIElement { journey.element(A11yID.Map.column) }
@@ -398,6 +439,7 @@ struct MapScreen {
         expectLines(file: file, line: line)
         XCTAssertFalse(journey.element(A11yID.Train.title).exists, "Map: the train page is still open", file: file, line: line)
         XCTAssertFalse(journey.element(A11yID.Board.title).exists, "Map: the station board is still open", file: file, line: line)
+        XCTAssertFalse(journey.element(A11yID.LineDetail.title).exists, "Map: the line detail page is still open", file: file, line: line)
     }
 
     func expectLines(file: StaticString = #filePath, line: UInt = #line) {

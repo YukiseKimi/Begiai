@@ -16,6 +16,7 @@ enum A11yID {
         static let stationChip = "map.stationChip"
         static let search = "map.search"
         static let searchResult = "map.searchResult"
+        static let lineSearchResult = "map.lineSearchResult"
         static let column = "map.column"
         static let trainGone = "map.trainGone"
     }
@@ -118,8 +119,9 @@ enum A11yID {
         Entry(id: Map.station, element: "each station marker on the map", screen: "Map"),
         Entry(id: Map.starredStation, element: "each starred station with its next train, above the lines", screen: "Map"),
         Entry(id: Map.stationChip, element: "the station button over a chosen train that stands at a station", screen: "Map"),
-        Entry(id: Map.search, element: "the field that finds a station, above the line filter", screen: "Map"),
+        Entry(id: Map.search, element: "the field that finds a station or line, above the line filter", screen: "Map"),
         Entry(id: Map.searchResult, element: "each station found by the search field", screen: "Map"),
+        Entry(id: Map.lineSearchResult, element: "each line found by the search field", screen: "Map"),
         Entry(id: Map.column, element: "the glass column that holds the panel beside the map on a wide screen", screen: "Map"),
         Entry(id: Map.trainGone, element: "the note that a linked train has finished its trip", screen: "Map"),
         Entry(id: Board.title, element: "the station name on its board", screen: "Board"),

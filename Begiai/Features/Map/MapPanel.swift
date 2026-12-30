@@ -139,9 +139,7 @@ struct MapPanelContent: View {
                 }
             case nil:
                 if query.searching {
-                    StationResults(
-                        names: engine.stationNames, foldedNames: engine.foldedStationNames, calls: engine.callsPerStation,
-                        query: query)
+                    StationResults(engine: engine, now: now, settled: settled, query: query)
                 } else if settled.isEmpty, let first = engine.firstTrain(after: now) {
                     VStack(spacing: 12) {
                         StaleNote(since: engine.timetable.staleSince(on: ServiceDate(now)))
