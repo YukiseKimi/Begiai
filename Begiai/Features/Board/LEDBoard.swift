@@ -50,13 +50,14 @@ struct LEDBoard: View {
         }
         // At most eight departures (the engine's limit), so a plain stack holds them.
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 if departures.isEmpty {
                     Text(.boardNone)
                         .foregroundStyle(Self.amber)
                 }
                 if everyTrainStartsHere {
                     StartsHereLabel(text: .boardEveryTrainStartsHere)
+                        .padding(.bottom, 4)
                 }
                 ForEach(lines) { line in
                     BoardEntry(line: line)
@@ -92,7 +93,7 @@ private struct BoardEntry: View {
     let line: BoardLine
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             if line.opensTomorrow {
                 Text(.boardTomorrow)
                     .font(.system(.caption, design: .monospaced))
@@ -100,6 +101,8 @@ private struct BoardEntry: View {
                     .padding(.top, 4)
             }
             BoardRow(
+                train: TrainState.ID(trip: line.departure.id.trip, day: line.departure.id.day),
+                line: line.departure.line,
                 time: line.departure.time, destination: line.departure.destination, minutes: line.minutes,
                 showsStartsHere: line.showsStartsHere)
         }
@@ -107,45 +110,65 @@ private struct BoardEntry: View {
 }
 
 private struct BoardRow: View {
+    let train: TrainState.ID
+    let line: Int
     let time: Date
     let destination: String
     let minutes: Int
     let showsStartsHere: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.linePalette) private var palette
+    @Environment(TrainMapRouter.self) private var router: TrainMapRouter?
 
     var body: some View {
-        // Two arrangements, not one container swapped for another, and nothing in a row keeps
-        // state that the switch at the accessibility sizes could lose. The parts take their
-        // values straight from the row, so the arrangement stays here in one body.
-        Group {
-            if typeSize.isAccessibilitySize {
-                // At the largest sizes the time and the minutes take a line, the destination the
-                // next. In a narrow panel the minutes go under the time rather than break mid-word.
-                VStack(alignment: .leading, spacing: 2) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            BoardTime(time: time)
-                            Spacer()
-                            BoardCountdown(minutes: minutes)
-                                .fixedSize()
+        Button {
+            router?.open(train)
+        } label: {
+            // Two arrangements, not one container swapped for another, and nothing in a row keeps
+            // state that the switch at the accessibility sizes could lose. The parts take their
+            // values straight from the row, so the arrangement stays here in one body.
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // At the largest sizes the time and the minutes take a line, the destination
+                    // the next. In a narrow panel the minutes go under the time rather than break
+                    // mid-word.
+                    VStack(alignment: .leading, spacing: 2) {
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                BoardTime(time: time)
+                                Spacer()
+                                BoardCountdown(minutes: minutes)
+                                    .fixedSize()
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                BoardTime(time: time)
+                                BoardCountdown(minutes: minutes)
+                            }
                         }
-                        VStack(alignment: .leading, spacing: 2) {
-                            BoardTime(time: time)
-                            BoardCountdown(minutes: minutes)
-                        }
+                        BoardDestination(name: destination, showsStartsHere: showsStartsHere)
                     }
-                    BoardDestination(name: destination, showsStartsHere: showsStartsHere)
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    BoardTime(time: time)
-                    BoardDestination(name: destination, showsStartsHere: showsStartsHere)
-                    Spacer(minLength: 4)
-                    BoardCountdown(minutes: minutes)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        BoardTime(time: time)
+                        BoardDestination(name: destination, showsStartsHere: showsStartsHere)
+                        Spacer(minLength: 4)
+                        BoardCountdown(minutes: minutes)
+                    }
                 }
             }
+            .padding(.leading, 11.5)
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(palette.color(forLine: line))
+                    .frame(width: 3.5)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(.boardOpenTrainHint))
         .accessibilityIdentifier(A11yID.Board.row)
     }
 }

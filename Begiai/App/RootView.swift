@@ -30,14 +30,15 @@ struct RootView: View {
             }
             Tab(.tabLineDiagram, systemImage: "point.topleft.down.to.point.bottomright.curvepath", value: .lineDiagram) {
                 LineDiagramTab(store: store, selection: $diagramStation)
-                    .environment(trainRouter)
             }
         }
-        .onAppear {
+        .environment(trainRouter)
+        .onChange(of: store.revision, initial: true) {
             trainRouter.openTrain = { train in
                 // The train opens on the map; a station open on the diagram closes.
                 diagramStation = nil
-                openOnMap(train, keepingZoom: true)
+                let running = store.engine?.runningTrain(train, at: time.now) != nil
+                openOnMap(train, keepingZoom: true, follow: running)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -82,20 +83,21 @@ struct RootView: View {
         tab = .map
         if let train = engine.train(for: link, at: time.now) {
             linkedTrainGone = false
-            openOnMap(train.id, keepingZoom: false)
+            openOnMap(train.id, keepingZoom: false, follow: train.phase != .boarding)
         } else {
             mapSelection = nil
             linkedTrainGone = true
         }
     }
 
-    /// Opens a train's page on the Map tab, with the map following it: from the Line Diagram at
-    /// the zoom the map has, from the Live Activity in close.
-    private func openOnMap(_ train: TrainState.ID, keepingZoom: Bool) {
+    /// Opens a train's page on the Map tab. Running trains also have the map follow them:
+    /// from the Line Diagram or a station board at the zoom the map has, from the Live Activity
+    /// in close. Future departures open their stop list without moving the map.
+    private func openOnMap(_ train: TrainState.ID, keepingZoom: Bool, follow: Bool = true) {
         tab = .map
         mapSelection = .train(train)
-        mapFollowing = train
-        mapKeepsZoomFor = keepingZoom ? train : nil
+        mapFollowing = follow ? train : nil
+        mapKeepsZoomFor = follow && keepingZoom ? train : nil
     }
 
     /// True when no train or station is open on either tab.

@@ -20,6 +20,26 @@ struct BoardScreen {
         journey.wait(for: journey.element(A11yID.Board.back), "the Lines button", on: "Board", file: file, line: line).tap()
     }
 
+    /// Taps the first departure on the board and returns its destination name.
+    @discardableResult
+    func openFirstDeparture(file: StaticString = #filePath, line: UInt = #line) -> String {
+        let rows = journey.app.descendants(matching: .any).matching(identifier: A11yID.Board.row)
+        let first = journey.wait(for: rows.firstMatch, "a departure", on: "Board", file: file, line: line)
+        let parts = first.label.split(separator: ", ").map(String.init)
+        let destination = parts.first { part in
+            part.wholeMatch(of: /\d{1,2}:\d{2}/) == nil
+                && part != "now"
+                && part != "Starts here"
+                && part.wholeMatch(of: /in \d+ min/) == nil
+        }
+        guard let destination else {
+            XCTFail("Board: could not read destination from departure \(first.label)", file: file, line: line)
+            return ""
+        }
+        first.tap()
+        return destination
+    }
+
     /// Each departure within the hour says its minutes from now, and no later one does.
     /// `now` is the sealed time in Vilnius, as hours and minutes.
     /// With `busy`, at least one train leaves within the hour.
