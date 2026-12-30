@@ -18,6 +18,8 @@ Generated from `Begiai/A11yID.swift` by `script/test.sh a11y`. Do not edit.
 | `train.now` | where the train is now: its next stop, or the station it stands at | Train |
 | `train.source` | the Scheduled badge on a train's page | Train |
 | `map.locate` | the Locate button on the map | Map |
+| `map.perspective` | the 3D/2D perspective button on the map | Map |
+| `map.fitNetwork` | the button that fits all of Lithuania on the map | Map |
 | `map.firstTrain` | the first train on the night card | Map |
 | `map.station` | each station marker on the map | Map |
 | `map.starredStation` | each starred station with its next train, above the lines | Map |

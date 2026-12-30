@@ -16,7 +16,7 @@ in `approved/iPhone/`, byte for byte. Only the user's word changes a file there.
 ## Remake
 
 A remake needs two things that are not in the repository: the app-store-story-slides skill
-(`~/.claude/skills/app-store-story-slides/scripts/`, used by `take.sh` and `compose.py`) and
+(`$SLIDES_SCRIPTS_DIR`, defaulting to `~/.agents/skills/app-store-story-slides/scripts/`, used by `take.sh` and `compose.py`) and
 Apple's iPhone 17 Pro bezel art in `~/Documents/Bezels/iPhone 17 Pro/` (Silver and Deep Blue
 Portrait PNGs, from Apple Design Resources under Apple's license).
 

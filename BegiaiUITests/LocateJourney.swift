@@ -12,4 +12,17 @@ final class LocateJourney: JourneyCase {
         map.tapLocate()
         map.expectLocationPrompt()
     }
+
+    @MainActor
+    func testPerspectiveToggles3DAndFitLithuaniaResetsTo2D() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+
+        let map = MapScreen(journey: journey)
+        map.expectPerspective(is3D: false)
+        map.togglePerspective()
+        map.expectPerspective(is3D: true)
+        map.tapFitNetwork()
+        map.expectPerspective(is3D: false)
+    }
 }

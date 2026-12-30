@@ -1063,6 +1063,24 @@
         }
       }
     },
+    "Map.FitLithuania" : {
+      "comment" : "VoiceOver label of the button that resets the map to show all of Lithuania.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all of Lithuania"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rodyti visą Lietuvą"
+          }
+        }
+      }
+    },
     "Map.Lines" : {
       "comment" : "Header over the lines in the line list, when starred stations show above them.",
       "extractionState" : "manual",
@@ -1131,6 +1149,42 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Rodyti mano buvimo vietą"
+          }
+        }
+      }
+    },
+    "Map.Perspective2D" : {
+      "comment" : "VoiceOver label of the map perspective button when the map is in 3D and tapping returns it to flat 2D.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to 2D map"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Perjungti į 2D žemėlapį"
+          }
+        }
+      }
+    },
+    "Map.Perspective3D" : {
+      "comment" : "VoiceOver label of the map perspective button when the map is flat 2D and tapping tilts it into 3D.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to 3D map"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Perjungti į 3D žemėlapį"
           }
         }
       }

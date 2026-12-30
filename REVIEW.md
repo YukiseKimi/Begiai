@@ -1,7 +1,6 @@
 # Review rules for Bėgiai
 
-Read by the `review` agent (`.claude/agents/review.md`) and by `/code-review`. One list, so the
-gate and an ad-hoc review judge a change the same way.
+Read during code review so every review judges a change the same way.
 
 ## What counts as a defect
 

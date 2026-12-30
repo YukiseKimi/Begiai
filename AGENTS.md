@@ -1,8 +1,7 @@
 # Bėgiai
 
 An iPhone app (iOS 26+) that shows LTG Link trains in Lithuania, estimated from the timetable.
-The plan: https://claude.ai/artifact/3RcnaRccg9rgC57r8D9Wek. The research report and the
-prototypes are in `research/`, which git ignores.
+The research report and the prototypes are in `research/`, which git ignores.
 
 ## Layout
 
@@ -45,9 +44,8 @@ The sealed launch (`--sealed --reset --now <ISO time>`) works only when the Info
 
 Another session may be running journeys. `script/test.sh` then prints `BUSY test run <pid>`
 and runs nothing: wait for that run (if a loop of groups started it, wait for the loop), never
-stop it. The stop hook runs format, the a11y check and unit (`.claude/workflow.json`); the build waits
-for `check` before a commit. A `BUSY` from the stop hook is not a failure either: wait, then
-stop again. To check a journey for flakiness, use `/journey-repeat`.
+stop it. Run `script/test.sh check` before each commit. To check a journey for flakiness,
+repeat the journey with `script/test.sh journey`.
 
 Run journeys on one simulator at a time: two at once overload this Mac, and tests then fail on
 late pages or the 2-minute limit.
@@ -56,8 +54,8 @@ late pages or the 2-minute limit.
 
 - When you offer numbered options, give each a one-line recommendation and keep the numbers
   stable, so a reply such as "push 1, drop 3" is clear.
-- Sessions work in several worktrees at once. The main checkout is the repo root, not
-  `.claude/worktrees/*`, and a worktree does not have its uncommitted fixes. Before you rely on
+- Sessions may work in several worktrees at once. The main checkout is the repo root, not
+  a secondary worktree, and a worktree does not have its uncommitted fixes. Before you rely on
   a fix or edit a shared file, check the main checkout's `git status` and `git log --oneline -3`.
 - Moving between screens or train lines uses the native iOS push slide: the whole screen moves
   with the finger, and the line name in the header slides with it. Do not swap content with a

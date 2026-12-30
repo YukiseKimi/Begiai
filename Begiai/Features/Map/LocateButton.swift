@@ -11,11 +11,13 @@ struct LocateButton: View {
     @Binding var panelHeight: PanelHeight
     /// The followed train, which the map lets go when it goes to the rider.
     @Binding var following: TrainState.ID?
+    /// False when grouped inside a shared Liquid Glass pill to avoid nested glass effects.
+    var standalone = true
     @State private var session: CLServiceSession?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button {
+        let button = Button {
             if let note = LocationNote.current {
                 locationNote = note
                 // The note is at the top of the panel's list, which a Small panel hides.
@@ -32,7 +34,6 @@ struct LocateButton: View {
             MapCircleLabel(systemName: position.followsUserLocation ? "location.fill" : "location")
         }
         .buttonStyle(.plain)
-        .glassEffect(in: .circle)
         .accessibilityLabel(Text(.mapLocate))
         .accessibilityShowsLargeContentViewer {
             Label {
@@ -42,6 +43,12 @@ struct LocateButton: View {
             }
         }
         .accessibilityIdentifier(A11yID.Map.locate)
+
+        if standalone {
+            button.glassEffect(in: .circle)
+        } else {
+            button
+        }
     }
 }
 

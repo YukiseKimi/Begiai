@@ -127,8 +127,12 @@ def main():
                 # Cut the bezel's clear margins, so the device's size is its opaque box.
                 trimmed = scratch / f"{device}-{name}-trimmed.png"
                 trimmed.unlink(missing_ok=True)
+                scripts_dir = Path(os.environ.get(
+                    "SLIDES_SCRIPTS_DIR",
+                    str(Path.home() / ".agents/skills/app-store-story-slides/scripts"),
+                ))
                 box = subprocess.run(
-                    ["python3", "-I", str(Path.home() / ".claude/skills/app-store-story-slides/scripts/bezel_box.py"),
+                    ["python3", "-I", str(scripts_dir / "bezel_box.py"),
                      str(framed), "--cut", str(trimmed)], capture_output=True, text=True)
                 if box.returncode != 0:
                     fail(f"bezel_box: {box.stdout}{box.stderr}")

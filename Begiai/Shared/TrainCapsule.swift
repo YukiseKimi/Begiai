@@ -13,6 +13,8 @@ struct TrainCapsule: View {
     var chosen = false
     /// At country zoom: a smaller marker with no glow.
     var compact = false
+    /// Softened when another line or station is focused on the map.
+    var dimmed = false
     @Environment(\.markerStyle) private var style
 
     /// The width of the marker at the normal scale.
@@ -34,6 +36,7 @@ struct TrainCapsule: View {
         let size = Self.size * scale
         TrainSymbol(
             color: color, heading: heading, atStation: atStation, stationChosen: stationChosen, chosen: chosen, compact: compact,
+            dimmed: dimmed,
             size: size,
             scale: scale
         )
@@ -97,6 +100,7 @@ private struct TrainSymbol: View {
     let stationChosen: Bool
     let chosen: Bool
     let compact: Bool
+    let dimmed: Bool
     /// The marker's width, at its scale.
     let size: CGFloat
     let scale: CGFloat
@@ -137,6 +141,7 @@ private struct TrainSymbol: View {
             }
             .contentShape(.circle)
             .scaleEffect(chosen ? 1.3 : 1)
+            .opacity(dimmed && !chosen ? 0.38 : 1)
             // A standing train glows, still, at city zoom; at country zoom the glow would
             // blur the crowded markers.
             .shadow(color: color.opacity(glows ? 0.6 : 0), radius: glows ? 6 : 0)
