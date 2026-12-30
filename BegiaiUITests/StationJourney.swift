@@ -61,4 +61,29 @@ final class StationJourney: JourneyCase {
         detail.back()
         map.expectNoPage()
     }
+
+    @MainActor
+    func testTappingADepartureOpensItsTrainPage() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+
+        MapScreen(journey: journey).searchStation("kaisiad", expect: ["Kaišiadorys"])
+        let board = BoardScreen(journey: journey)
+        board.expectBoard(of: "Kaišiadorys")
+        let runningDestination = board.openFirstDeparture()
+        let train = TrainScreen(journey: journey)
+        train.expectTrain(to: runningDestination)
+        train.expectButton(.off)
+
+        train.back()
+        let diagram = LineDiagramScreen(journey: journey)
+        diagram.open()
+        let station = diagram.openAStation()
+        board.expectBoard(of: station)
+        let futureDestination = board.openFirstDeparture()
+        train.expectTrain(to: futureDestination)
+        XCTAssertFalse(
+            journey.element(A11yID.Train.follow).exists,
+            "Train: a future departure should not show the Follow button before it runs")
+    }
 }

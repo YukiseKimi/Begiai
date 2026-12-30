@@ -22,9 +22,9 @@ extension EnvironmentValues {
     @Entry var pageClose: PageClose?
 }
 
-/// Opens a train on the Map tab: its page, and the map following it at the zoom it has.
-/// Owned once by `RootView` as an `@Observable` instance so redraws never re-inject closures
-/// into the environment.
+/// Opens a train on the Map tab: its page, and while it is running, the map following it at
+/// the zoom it has. Owned once by `RootView` as an `@Observable` instance so redraws never
+/// re-inject closures into the environment.
 @Observable
 final class TrainMapRouter {
     @ObservationIgnored var openTrain: ((TrainState.ID) -> Void)?
@@ -103,7 +103,7 @@ extension TrainPlace {
             time = stop.departure
         } else if let nextStop = timeline.nextStop {
             stop = timeline.stops[nextStop]
-            time = stop.arrival
+            time = nextStop == 0 ? stop.departure : stop.arrival
         } else {
             return nil
         }

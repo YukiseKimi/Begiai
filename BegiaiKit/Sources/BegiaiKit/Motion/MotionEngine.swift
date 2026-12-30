@@ -4,6 +4,11 @@ public struct TrainState: Equatable, Sendable, Identifiable {
     public struct ID: Hashable, Sendable {
         public let trip: Int
         public let day: ServiceDate
+
+        public init(trip: Int, day: ServiceDate) {
+            self.trip = trip
+            self.day = day
+        }
     }
 
     public enum Phase: Equatable, Sendable {
@@ -131,6 +136,13 @@ public struct MotionEngine: Sendable {
         let zero = day(id.day).zero
         let train = state(of: RunningTrip(trip: id.trip, day: id.day, seconds: date.timeIntervalSince(zero)))
         return train?.phase == .arrived ? nil : train
+    }
+
+    /// The train with this ID while it is running on the map (between first departure and final
+    /// arrival). Nil before it departs and once it arrives.
+    public func runningTrain(_ id: TrainState.ID, at date: Date) -> TrainState? {
+        guard let train = train(id, at: date), train.phase != .boarding else { return nil }
+        return train
     }
 
     func state(of running: RunningTrip) -> TrainState? {

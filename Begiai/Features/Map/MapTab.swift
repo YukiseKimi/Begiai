@@ -47,10 +47,10 @@ struct MapTab: View {
 
     var body: some View {
         let chosen = chosenTrain
-        let timeline = chosen.flatMap { train in store.engine.map { $0.timeline(of: train) } }
+        let timeline = chosenTimeline(for: chosen)
         let settled = trains.settled(for: store.revision)
         let followControl = chosen.flatMap { train in timeline.flatMap { makeFollowControl(train, timeline: $0) } }
-        let color = color(of: chosen)
+        let color = selectedTrainColor
         Group {
             if #available(iOS 27.1, *), sizeClass == .regular {
                 MapColumn { insets in
@@ -157,11 +157,20 @@ struct MapTab: View {
         }
     }
 
-    /// The chosen train at the panel's time, worked out from its ID, so that a train that
-    /// started less than a second ago has its page at once.
+    /// The chosen train while it is running on the map, worked out from its ID, so that a train
+    /// that started less than a second ago has its page at once. Nil for a future departure that
+    /// has not left yet, or once it arrives.
     private var chosenTrain: TrainState? {
         guard case .train(let id) = selection, let engine = store.engine, let now = trains.now else { return nil }
-        return engine.train(id, at: now)
+        return engine.runningTrain(id, at: now)
+    }
+
+    /// The chosen train's stops: live while running, or its scheduled timeline before departure.
+    private func chosenTimeline(for train: TrainState?) -> TrainTimeline? {
+        guard let engine = store.engine else { return nil }
+        if let train { return engine.timeline(of: train) }
+        guard case .train(let id) = selection, let now = trains.now else { return nil }
+        return engine.timeline(for: id, at: now)
     }
 
     private var pace: TrainsModel.Pace {
@@ -184,8 +193,12 @@ struct MapTab: View {
             colour: palette.slot(of: trip.line), follower: follower, time: time, following: $following)
     }
 
-    private func color(of train: TrainState?) -> Color {
-        palette.color(forLine: train.flatMap { store.timetable?.trips[$0.trip].line } ?? 0)
+    private var selectedTrainColor: Color {
+        guard case .train(let id) = selection,
+            let trips = store.timetable?.trips,
+            trips.indices.contains(id.trip)
+        else { return palette.color(forLine: 0) }
+        return palette.color(forLine: trips[id.trip].line)
     }
 }
 

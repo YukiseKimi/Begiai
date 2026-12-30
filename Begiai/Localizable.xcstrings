@@ -307,6 +307,24 @@
         }
       }
     },
+    "Board.OpenTrainHint" : {
+      "comment" : "VoiceOver hint on a departure row of a station board.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the train's stops."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Atidaro traukinio sustojimus."
+          }
+        }
+      }
+    },
     "Board.StartsHere" : {
       "comment" : "On a station's departure board: this train begins its trip at this station, so seats are free.",
       "extractionState" : "manual",
