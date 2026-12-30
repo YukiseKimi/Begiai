@@ -70,4 +70,26 @@ struct DepartureTests {
         let first = try #require(MotionEngine(timetable: timetable).firstTrain(after: quarterPastMidnight))
         #expect(Vilnius.calendar.dateComponents([.day, .hour, .minute], from: first.time) == DateComponents(day: 18, hour: 0, minute: 40))
     }
+
+    @Test func eachDepartureCarriesItsTripsLine() throws {
+        var timetable = ThreeStops.timetable
+        timetable.lines.append(Line(name: "S0 – S3 Express", ends: [0, 3], international: false))
+        var express = timetable.trips[0]
+        express.id = "t2"
+        express.code = "2"
+        express.line = 1
+        for index in express.stops.indices {
+            express.stops[index].arrival += 3600
+            express.stops[index].departure += 3600
+        }
+        timetable.trips.append(express)
+        let engine = MotionEngine(timetable: timetable)
+        let early = ThreeStops.day.timetableZero.addingTimeInterval(7 * 3600)
+
+        let board = engine.departures(from: 0, at: early, limit: 2)
+        #expect(board.map(\.line) == [0, 1])
+
+        let nextOnly = try #require(engine.departures(from: 0, at: early.addingTimeInterval(90 * 60), limit: 1).first)
+        #expect(nextOnly.line == 1)
+    }
 }
