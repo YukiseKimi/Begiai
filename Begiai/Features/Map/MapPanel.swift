@@ -6,10 +6,9 @@ import SwiftUI
 // its header and scrolls its list, so the two are views of their own; the column on a wide
 // screen shows the header above the list.
 
-/// The top of the map's panel: the count and the search, a train's page, or a station's name.
+/// The top of the map's panel: the count and the search, a train's page, a station's name, or a line's header.
 struct MapPanelHeader: View {
-    /// The name of each station, by its index in the timetable.
-    let stationNames: [String]
+    let engine: MotionEngine
     let now: Date
     /// How many trains the map shows, which the header counts.
     let running: Int
@@ -20,7 +19,7 @@ struct MapPanelHeader: View {
     /// Follow on the train's page: it keeps the train in the middle of the map and on the Lock
     /// Screen; nil hides the button.
     let followControl: FollowControl?
-    /// The train's facts scroll with its stops, in `MapPanelContent`.
+    /// The train's or line's facts scroll with its list, in `MapPanelContent`.
     let factsScroll: Bool
     /// The sheet's height. The column shows the panel at the last height the sheet had.
     let height: PanelHeight
@@ -40,10 +39,19 @@ struct MapPanelHeader: View {
             // Back clears the panel's page.
             .environment(\.pageClose, .selection($selection))
         case .station(let index):
-            if stationNames.indices.contains(index) {
-                let name = stationNames[index]
+            if engine.stationNames.indices.contains(index) {
+                let name = engine.stationNames[index]
                 StationHeader(name: name, starred: stars.names(.station).contains(name))
                     .environment(\.pageClose, .selection($selection))
+            }
+        case .line(let index):
+            if engine.timetable.lines.indices.contains(index) {
+                let name = engine.timetable.lines[index].name
+                LineDetailHeader(
+                    engine: engine, line: index, name: name, now: now,
+                    starred: stars.names(.line).contains(name), factsScroll: factsScroll
+                )
+                .environment(\.pageClose, .selection($selection))
             }
         case nil:
             LinesHeader(running: running, height: height, filter: $filter, query: query, focused: searchFocused)
@@ -86,6 +94,8 @@ private struct LinesHeader: View {
 /// the search finds, under the note that Locate leaves.
 struct MapPanelContent: View {
     let engine: MotionEngine
+    /// Precomputed station-order diagrams by line index.
+    let diagrams: [LineDiagram]
     let now: Date
     /// The trains on the map, by the second.
     let settled: [TrainState]
@@ -94,7 +104,7 @@ struct MapPanelContent: View {
     let color: Color
     /// The rider follows the chosen train.
     let followed: Bool
-    /// The train's facts are the first row of its stops, not in `MapPanelHeader`.
+    /// The train's or line's facts are the first row of its list, not in `MapPanelHeader`.
     let factsScroll: Bool
     @Binding var selection: PageSelection?
     /// The sheet's height, which a search result lowers.
@@ -121,6 +131,13 @@ struct MapPanelContent: View {
             case .station(let index):
                 if engine.timetable.stations.indices.contains(index) {
                     StationBoard(engine: engine, station: index, now: now)
+                }
+            case .line(let index):
+                if engine.timetable.lines.indices.contains(index) {
+                    LineDetailContent(
+                        engine: engine, line: index, name: engine.timetable.lines[index].name,
+                        diagram: diagrams.indices.contains(index) ? diagrams[index] : nil,
+                        now: now, settled: settled, factsScroll: factsScroll, selection: $selection)
                 }
             case nil:
                 if query.searching {
@@ -191,7 +208,7 @@ private struct LineList: View {
             }
             Section {
                 ForEach(rows) { row in
-                    LineRow(line: row.id, name: row.name, trainsNow: row.trainsNow, starred: row.starred)
+                    LineRow(line: row.id, name: row.name, trainsNow: row.trainsNow, starred: row.starred, selection: $selection)
                         .listRowBackground(Color.clear)
                 }
             } header: {

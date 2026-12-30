@@ -224,8 +224,16 @@ struct TrainsMap: View {
         }
         let lines: Set<Int> =
             switch selection {
-            case .train(let id): MapFocus.activeLines(forTrainTrip: id.trip, in: timetable)
-            case .station(let station): MapFocus.activeLines(forStation: station, in: timetable)
+            case .train(let id):
+                MapFocus.activeLines(forTrainTrip: id.trip, in: timetable)
+            case .station(let station):
+                if let engine = store.engine, engine.linesByStation.indices.contains(station) {
+                    Set(engine.linesByStation[station])
+                } else {
+                    MapFocus.activeLines(forStation: station, in: timetable)
+                }
+            case .line(let line):
+                MapFocus.activeLines(forLine: line, in: timetable)
             }
         canvas.activeLines = lines.isEmpty ? nil : lines
     }

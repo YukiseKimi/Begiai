@@ -4,12 +4,15 @@ import SwiftUI
 /// “Every 30–60 min at rush hour · every 2 h midday”.
 struct FrequencyText: View {
     let frequency: LineFrequency
+    /// Uses higher-contrast `quietText` when rendered on top of the map's glass panel.
+    var quiet = false
+    var identifier = A11yID.LineDiagram.frequency
 
     var body: some View {
         Text(.frequencyLine(rush: rush, midday: midday))
             .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .accessibilityIdentifier(A11yID.LineDiagram.frequency)
+            .foregroundStyle(quiet ? AnyShapeStyle(.quietText) : AnyShapeStyle(.secondary))
+            .accessibilityIdentifier(identifier)
     }
 
     private var rush: String {

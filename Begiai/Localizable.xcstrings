@@ -991,6 +991,96 @@
         }
       }
     },
+    "LineDetail.Hint" : {
+      "comment" : "VoiceOver hint on a line row that opens the line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows trains and stops on this line."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rodo šios linijos traukinius ir stotis."
+          }
+        }
+      }
+    },
+    "LineDetail.NoTrainsNow" : {
+      "comment" : "Shown in the Running now section of a line's detail page when no train currently runs on that line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trains running on this line now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Šiuo metu šioje linijoje traukinių nėra"
+          }
+        }
+      }
+    },
+    "LineDetail.Stops" : {
+      "comment" : "Section header for the ordered stops on a line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stops"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stotys"
+          }
+        }
+      }
+    },
+    "LineDetail.Train" : {
+      "comment" : "On a line's detail page: an active train's first departure time and destination.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@ → %2$(destination)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$(time)@ → %2$(destination)@"
+          }
+        }
+      }
+    },
+    "LineDetail.TrainsNow" : {
+      "comment" : "Section header for active trains running on a line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dabar važiuoja"
+          }
+        }
+      }
+    },
     "Location.Denied" : {
       "comment" : "Note at the top of the map panel after the Locate button is tapped when the app may not use the location.",
       "extractionState" : "manual",

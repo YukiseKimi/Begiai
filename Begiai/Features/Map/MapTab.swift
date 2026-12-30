@@ -59,11 +59,11 @@ struct MapTab: View {
                     if store.state == .ready, let engine = store.engine, let now = trains.now {
                         VStack(spacing: 0) {
                             MapPanelHeader(
-                                stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
+                                engine: engine, now: now, running: settled.count, timeline: timeline, color: color,
                                 selection: $selection, followControl: followControl, factsScroll: factsScroll,
                                 height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             MapPanelContent(
-                                engine: engine, now: now, settled: settled, timeline: timeline, color: color,
+                                engine: engine, diagrams: store.diagrams, now: now, settled: settled, timeline: timeline, color: color,
                                 followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
                                 height: $panelHeight, filter: filter, query: query, locationNote: $locationNote, stars: stars)
                         }
@@ -91,12 +91,12 @@ struct MapTab: View {
                             // as a number, so a reader gives it rather than a layout.
                             LinePanel(height: $panelHeight, total: proxy.size.height) {
                                 MapPanelHeader(
-                                    stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
+                                    engine: engine, now: now, running: settled.count, timeline: timeline, color: color,
                                     selection: $selection, followControl: followControl, factsScroll: factsScroll,
                                     height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             } content: {
                                 MapPanelContent(
-                                    engine: engine, now: now, settled: settled, timeline: timeline, color: color,
+                                    engine: engine, diagrams: store.diagrams, now: now, settled: settled, timeline: timeline, color: color,
                                     followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
                                     height: $panelHeight,
                                     filter: filter, query: query,

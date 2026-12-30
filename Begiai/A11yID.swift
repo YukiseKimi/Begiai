@@ -36,6 +36,15 @@ enum A11yID {
         static let star = "board.star"
     }
 
+    enum LineDetail {
+        static let title = "lineDetail.title"
+        static let back = "lineDetail.back"
+        static let star = "lineDetail.star"
+        static let frequency = "lineDetail.frequency"
+        static let train = "lineDetail.train"
+        static let stop = "lineDetail.stop"
+    }
+
     enum LineDiagram {
         static let page = "lineDiagram.page"
         static let chip = "lineDiagram.chip"
@@ -117,6 +126,12 @@ enum A11yID {
         Entry(id: Board.back, element: "the Lines button on a station board, or its Close button in a sheet", screen: "Board"),
         Entry(id: Board.row, element: "each departure on a station board", screen: "Board"),
         Entry(id: Board.star, element: "the star button of a station board", screen: "Board"),
+        Entry(id: LineDetail.title, element: "the line name on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.back, element: "the Lines button on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.star, element: "the star button on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.frequency, element: "how often trains leave on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.train, element: "each active train on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.stop, element: "each ordered stop on a line detail page", screen: "Line Detail"),
         Entry(id: LineDiagram.page, element: "the name of the line on the Line Diagram tab", screen: "Line Diagram"),
         Entry(id: LineDiagram.chip, element: "each line chip at the top of the Line Diagram", screen: "Line Diagram"),
         Entry(id: LineDiagram.frequency, element: "how often the trains of the chosen line leave", screen: "Line Diagram"),
