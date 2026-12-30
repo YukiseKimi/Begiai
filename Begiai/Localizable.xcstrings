@@ -319,7 +319,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Atidaro traukinio sustojimus."
           }
         }
@@ -481,7 +481,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Žemėlapio išvaizda"
           }
         }
@@ -499,7 +499,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Automatinis"
           }
         }
@@ -517,7 +517,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tamsus"
           }
         }
@@ -535,7 +535,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Šviesus"
           }
         }
@@ -1093,7 +1093,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rodo šios linijos traukinius ir stotis."
           }
         }
@@ -1111,7 +1111,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Šiuo metu šioje linijoje traukinių nėra"
           }
         }
@@ -1129,7 +1129,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stotys"
           }
         }
@@ -1147,7 +1147,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$(time)@ → %2$(destination)@"
           }
         }
@@ -1165,7 +1165,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Dabar važiuoja"
           }
         }
@@ -1255,7 +1255,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rodymo parinktys"
           }
         }
@@ -1471,7 +1471,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Paslepia 24 valandų tvarkaraščio slankiklį"
           }
         }
@@ -1489,7 +1489,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Dabar"
           }
         }
@@ -1507,7 +1507,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Grįžti į dabartinį laiką"
           }
         }
@@ -1525,7 +1525,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pristabdyti tvarkaraštį"
           }
         }
@@ -1543,7 +1543,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Atkurti tvarkaraštį 30× greičiu"
           }
         }
@@ -1561,7 +1561,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Atkuriama 30× greičiu"
           }
         }
@@ -1579,7 +1579,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Peržiūros laikas"
           }
         }
@@ -1597,7 +1597,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Atidaro 24 valandų tvarkaraščio slankiklį"
           }
         }
@@ -1615,7 +1615,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "24 valandų tvarkaraštis"
           }
         }
@@ -1633,7 +1633,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$(time)@, %2$(trains)@"
           }
         }
@@ -1705,7 +1705,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stotys"
           }
         }
@@ -1723,7 +1723,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$(time)@ · %2$(trains)@"
           }
         }
@@ -1756,25 +1756,25 @@
             "plural" : {
               "few" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "%1$(count)lld traukiniai"
                 }
               },
               "many" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "%1$(count)lld traukinio"
                 }
               },
               "one" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "%1$(count)lld traukinys"
                 }
               },
               "other" : {
                 "stringUnit" : {
-                  "state" : "needs_review",
+                  "state" : "translated",
                   "value" : "%1$(count)lld traukinių"
                 }
               }
@@ -2011,7 +2011,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Kitas: %1$(time)@"
           }
         }
