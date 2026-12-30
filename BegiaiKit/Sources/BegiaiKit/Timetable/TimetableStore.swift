@@ -13,10 +13,17 @@ public final class TimetableStore {
     }
 
     /// A piece of rail, drawn once, with the lines whose trains run on it, sorted by line id.
-    public struct Track: Identifiable, Sendable {
+    public struct Track: Identifiable, Sendable, Equatable {
         public let id: Int
         public let lines: [Int]
         public let coordinates: [CLLocationCoordinate2D]
+
+        public static func == (lhs: Track, rhs: Track) -> Bool {
+            lhs.id == rhs.id && lhs.lines == rhs.lines && lhs.coordinates.count == rhs.coordinates.count
+                && zip(lhs.coordinates, rhs.coordinates).allSatisfy {
+                    $0.latitude == $1.latitude && $0.longitude == $1.longitude
+                }
+        }
     }
 
     public private(set) var state: State = .loading
@@ -24,6 +31,8 @@ public final class TimetableStore {
     public private(set) var engine: MotionEngine?
     public private(set) var tracks: [Track] = []
     public private(set) var bigStations: Set<Int> = []
+    /// Stations served by two or more distinct lines, computed once when the timetable loads.
+    public private(set) var interchangeStations: Set<Int> = []
     /// The diagram of each line, by line index.
     public private(set) var diagrams: [LineDiagram] = []
     /// The palette slot of each line, by line index: lines that share track differ.
@@ -93,6 +102,7 @@ public final class TimetableStore {
         let engine: MotionEngine
         let tracks: [Track]
         let bigStations: Set<Int>
+        let interchangeStations: Set<Int>
         let diagrams: [LineDiagram]
         let lineColours: [Int]
     }
@@ -103,6 +113,7 @@ public final class TimetableStore {
         timetable = loaded.timetable
         engine = loaded.engine
         bigStations = loaded.bigStations
+        interchangeStations = loaded.interchangeStations
         diagrams = loaded.diagrams
         revision += 1
     }
@@ -120,6 +131,7 @@ public final class TimetableStore {
         let engine = MotionEngine(timetable: timetable)
         return LoadedBundle(
             timetable: timetable, engine: engine, tracks: tracks, bigStations: engine.bigStations(),
+            interchangeStations: StationMapRules.interchangeStations(in: timetable),
             diagrams: LineDiagram.all(in: timetable), lineColours: timetable.lineColours(runs: runs))
     }
 }
