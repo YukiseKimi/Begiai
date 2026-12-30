@@ -44,6 +44,7 @@ struct MapTab: View {
     @Query private var stars: [Star]
     @Environment(\.linePalette) private var palette
     @Environment(TrainFollower.self) private var follower
+    @Environment(PreviewClock.self) private var previewClock
 
     var body: some View {
         let chosen = chosenTrain
@@ -55,7 +56,7 @@ struct MapTab: View {
             if #available(iOS 27.1, *), sizeClass == .regular {
                 MapColumn { insets in
                     TrainsMap(
-                        store: store, trains: trains, canvas: mapCanvas, position: $position,
+                        store: store, trains: trains, previewClock: previewClock, canvas: mapCanvas, position: $position,
                         panelRouter: panelRouter, selection: $selection, following: $following,
                         keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote, insets: insets)
                 } panel: {
@@ -74,12 +75,14 @@ struct MapTab: View {
                 }
             } else {
                 ZStack(alignment: .bottom) {
+                    let panelClearance = store.state == .ready ? panelHeight.points(in: panelTotal) : 0
                     TrainsMap(
-                        store: store, trains: trains, canvas: mapCanvas, position: $position,
+                        store: store, trains: trains, previewClock: previewClock, canvas: mapCanvas, position: $position,
                         panelRouter: panelRouter, selection: $selection, following: $following,
                         keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote,
+                        panelClearance: panelClearance,
                         insets: EdgeInsets(
-                            top: 0, leading: 0, bottom: store.state == .ready ? panelHeight.points(in: panelTotal) + panelBase : 0,
+                            top: 0, leading: 0, bottom: panelClearance > 0 ? panelClearance + panelBase : 0,
                             trailing: 0)
                     )
                     // The map runs under the safe area, so the panel's height counts from above it.
@@ -122,9 +125,28 @@ struct MapTab: View {
                 if lowerPanel { panelHeight = .half }
             }
         }
-        .task(id: TrainsRun(revision: store.revision, pace: pace)) {
+        .task(
+            id: TrainsRun(
+                revision: store.revision,
+                pace: pace,
+                runKind: previewClock.runKind,
+                playbackBegan: previewClock.playbackBegan
+            )
+        ) {
             guard let engine = store.engine else { return }
-            await trains.run(engine: engine, revision: store.revision, time: time, pace: pace)
+            await trains.run(
+                engine: engine,
+                revision: store.revision,
+                time: previewClock.activeTimeSource(wrapping: time),
+                pace: pace
+            )
+        }
+        .onChange(of: previewClock.previewDate) { _, date in
+            guard previewClock.runKind == .paused, let date, let engine = store.engine else { return }
+            trains.snap(engine: engine, revision: store.revision, at: date)
+        }
+        .onChange(of: previewClock.isExpanded) { _, expanded in
+            if expanded, panelHeight == .full { panelHeight = .half }
         }
         .task {
             for await _ in NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange) {
@@ -147,6 +169,7 @@ struct MapTab: View {
         }
         .onChange(of: panelHeight) { _, height in
             if height != .full { searchFocused = false }
+            if height == .full, previewClock.isExpanded { previewClock.isExpanded = false }
         }
         .onChange(of: scenePhase) { _, phase in
             // Access is granted in Settings, so the note goes when the rider comes back with it.
@@ -174,7 +197,11 @@ struct MapTab: View {
     }
 
     private var pace: TrainsModel.Pace {
-        if time.isPinned || scenePhase != .active { return .still }
+        if scenePhase != .active { return .still }
+        if previewClock.isPlaying {
+            return (reduceMotion || lowPower) ? .every(.seconds(1)) : .every(.milliseconds(50))
+        }
+        if time.isPinned || previewClock.runKind == .paused { return .still }
         if reduceMotion || lowPower || !trains.trainInSight { return .every(.seconds(1)) }
         return .every(trains.frame)
     }
@@ -268,6 +295,7 @@ extension MKCoordinateRegion {
     @Previewable @State var store = TimetableStore()
     MapTab(store: store, selection: .constant(nil), following: .constant(nil))
         .environment(TrainFollower())
+        .environment(PreviewClock())
         .task { await store.load(from: Bundle.main.bundleURL.appending(path: "timetable.json")) }
 }
 
@@ -275,4 +303,6 @@ private struct TrainsRun: Equatable {
     /// The store's timetable revision: a new timetable restarts the trains on its own engine.
     let revision: Int
     let pace: TrainsModel.Pace
+    let runKind: PreviewClock.RunKind
+    let playbackBegan: Date?
 }

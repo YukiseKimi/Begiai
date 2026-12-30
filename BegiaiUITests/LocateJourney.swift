@@ -50,4 +50,24 @@ final class LocateJourney: JourneyCase {
         XCTAssertTrue(picker.buttons["Dark"].isSelected, "About: Map appearance did not stay synced to Dark")
         about.close()
     }
+
+    @MainActor
+    func testTimetableScrubberExpandsScrubsAndResetsToLive() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+
+        let map = MapScreen(journey: journey)
+        // SealedWorld.day is 15:55 UTC, which is 17:55 in Vilnius (EET).
+        map.expectStatusPill(time: "17:55")
+        map.expectScrubberCollapsed()
+
+        map.toggleScrubber()
+        map.expectScrubberExpanded()
+
+        map.scrubTimeline(toFraction: 0.35)
+        map.expectStatusPillTime(not: "17:55")
+
+        map.tapScrubberNow()
+        map.expectStatusPill(time: "17:55")
+    }
 }

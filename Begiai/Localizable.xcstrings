@@ -1459,6 +1459,186 @@
         }
       }
     },
+    "Map.ScrubberHideHint" : {
+      "comment" : "VoiceOver hint on the Vilnius clock pill when the 24-hour timetable scrubber is open.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hides the 24-hour timetable scrubber"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Paslepia 24 valandų tvarkaraščio slankiklį"
+          }
+        }
+      }
+    },
+    "Map.ScrubberNow" : {
+      "comment" : "Short label of the button in the timetable scrubber that resets the map back to live time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dabar"
+          }
+        }
+      }
+    },
+    "Map.ScrubberNowLabel" : {
+      "comment" : "VoiceOver label of the Now button in the timetable scrubber.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to live time"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Grįžti į dabartinį laiką"
+          }
+        }
+      }
+    },
+    "Map.ScrubberPause" : {
+      "comment" : "VoiceOver label of the pause button on the timetable scrubber while 30× playback is running.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause timetable"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pristabdyti tvarkaraštį"
+          }
+        }
+      }
+    },
+    "Map.ScrubberPlay" : {
+      "comment" : "VoiceOver label of the play button on the timetable scrubber that starts 30× playback.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play timetable at 30×"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Atkurti tvarkaraštį 30× greičiu"
+          }
+        }
+      }
+    },
+    "Map.ScrubberPlayingValue" : {
+      "comment" : "VoiceOver value on the Vilnius clock pill while the timetable scrubber is playing at 30× speed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing at 30× speed"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Atkuriama 30× greičiu"
+          }
+        }
+      }
+    },
+    "Map.ScrubberPreviewValue" : {
+      "comment" : "VoiceOver value on the Vilnius clock pill while previewing a scrubbed timetable time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview time"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Peržiūros laikas"
+          }
+        }
+      }
+    },
+    "Map.ScrubberShowHint" : {
+      "comment" : "VoiceOver hint on the Vilnius clock pill when the 24-hour timetable scrubber is collapsed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the 24-hour timetable scrubber"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Atidaro 24 valandų tvarkaraščio slankiklį"
+          }
+        }
+      }
+    },
+    "Map.ScrubberTimelineLabel" : {
+      "comment" : "VoiceOver label of the interactive 24-hour timetable histogram and playhead scrubber.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24-hour timetable"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "24 valandų tvarkaraštis"
+          }
+        }
+      }
+    },
+    "Map.ScrubberTimelineValue" : {
+      "comment" : "VoiceOver value of the 24-hour timetable scrubber: selected Vilnius time and active train count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@, %2$(trains)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$(time)@, %2$(trains)@"
+          }
+        }
+      }
+    },
     "Map.Search" : {
       "comment" : "Placeholder of the search field in the map panel that finds a station or line by name.",
       "extractionState" : "manual",

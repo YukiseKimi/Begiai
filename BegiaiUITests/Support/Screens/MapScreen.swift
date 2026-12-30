@@ -421,7 +421,8 @@ struct MapScreen {
         // Beside a column the buttons at the top right stand where the spots are.
         let markers = journey.snapshotElements(identifiers: [
             A11yID.Map.train, A11yID.Map.station, A11yID.Map.perspective, A11yID.Map.fitNetwork,
-            A11yID.Map.locate, A11yID.Map.statusPill, A11yID.Map.displayOptions, A11yID.About.open,
+            A11yID.Map.locate, A11yID.Map.statusPill, A11yID.Map.scrubberPlay, A11yID.Map.scrubberTimeline,
+            A11yID.Map.scrubberNow, A11yID.Map.displayOptions, A11yID.About.open,
         ]).map { $0.frame.insetBy(dx: -30, dy: -30) }
         let size = journey.window.frame.size
         let spots = stride(from: 0.15, through: 0.6, by: 0.05).flatMap { x in
@@ -554,13 +555,53 @@ struct MapScreen {
     func expectStatusPill(time expectedTime: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let pill = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
         if let expectedTime {
-            XCTAssertTrue(
-                pill.label.contains(expectedTime),
+            let matched = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in pill.label.contains(expectedTime) }, object: nil)
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [matched], timeout: 5), .completed,
                 "Map: the status pill reads \(pill.label), expected time \(expectedTime)", file: file, line: line)
         }
         XCTAssertTrue(
             pill.label.localizedCaseInsensitiveContains("train"),
             "Map: the status pill reads \(pill.label), expected a train count", file: file, line: line)
+    }
+
+    func expectStatusPillTime(not excludedTime: String, file: StaticString = #filePath, line: UInt = #line) {
+        let pill = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in !pill.label.contains(excludedTime) }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [changed], timeout: 5), .completed,
+            "Map: the status pill stayed at \(pill.label), expected time other than \(excludedTime)", file: file, line: line)
+    }
+
+    func expectScrubberCollapsed(file: StaticString = #filePath, line: UInt = #line) {
+        _ = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
+        XCTAssertFalse(
+            journey.element(A11yID.Map.scrubberTimeline).exists,
+            "Map: the timetable scrubber should start collapsed", file: file, line: line)
+    }
+
+    func toggleScrubber(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line).tap()
+    }
+
+    func expectScrubberExpanded(file: StaticString = #filePath, line: UInt = #line) {
+        _ = journey.wait(for: journey.element(A11yID.Map.scrubberPlay), "the scrubber play button", on: "Map", file: file, line: line)
+        _ = journey.wait(for: journey.element(A11yID.Map.scrubberTimeline), "the scrubber timeline", on: "Map", file: file, line: line)
+        _ = journey.wait(for: journey.element(A11yID.Map.scrubberNow), "the scrubber Now button", on: "Map", file: file, line: line)
+    }
+
+    func scrubTimeline(toFraction fraction: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
+        let timeline = journey.wait(
+            for: journey.element(A11yID.Map.scrubberTimeline), "the scrubber timeline", on: "Map", file: file, line: line)
+        let start = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let target = timeline.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: target)
+    }
+
+    func tapScrubberNow(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.scrubberNow), "the scrubber Now button", on: "Map", file: file, line: line).tap()
     }
 
     func openDisplayOptions(file: StaticString = #filePath, line: UInt = #line) {

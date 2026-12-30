@@ -21,6 +21,9 @@ Generated from `Begiai/A11yID.swift` by `script/test.sh a11y`. Do not edit.
 | `map.perspective` | the 3D/2D perspective button on the map | Map |
 | `map.fitNetwork` | the button that fits all of Lithuania on the map | Map |
 | `map.statusPill` | the Vilnius clock and running train count pill on the map | Map |
+| `map.scrubberPlay` | the play and pause button on the timetable scrubber | Map |
+| `map.scrubberTimeline` | the 24-hour timetable histogram and playhead scrubber | Map |
+| `map.scrubberNow` | the Now button that returns the map to live time | Map |
 | `map.displayOptions` | the display options button on the map | Map |
 | `map.appearancePicker` | the Auto, Light and Dark map appearance picker | Map, About |
 | `map.firstTrain` | the first train on the night card | Map |

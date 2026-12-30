@@ -121,6 +121,7 @@ extension StationRegionKey {
 struct TrainsMap: View {
     let store: TimetableStore
     let trains: TrainsModel
+    let previewClock: PreviewClock
     let canvas: MapCanvasState
     @Binding var position: MapCameraPosition
     /// Router emitting one-shot camera framing requests from panel actions; direct map taps bypass it.
@@ -133,6 +134,8 @@ struct TrainsMap: View {
     var keepsZoomFor: TrainState.ID?
     @Binding var panelHeight: PanelHeight
     @Binding var locationNote: LocationNote?
+    /// Height above the bottom safe area occupied by the bottom sheet on compact iPhone; zero beside a column.
+    var panelClearance: CGFloat = 0
     /// What the map keeps clear for the panel, from the screen's edges: the bottom for the
     /// panel on an iPhone, the trailing side for the column on a wide screen. The camera, Follow
     /// and Locate keep the chosen train in the rest.
@@ -237,11 +240,16 @@ struct TrainsMap: View {
         .ignoresSafeArea()
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 8) {
-                MapStatusPill(trains: trains, revision: store.revision)
+                MapStatusPill(trains: trains, revision: store.revision, previewClock: previewClock)
                 MapScaleView(scope: mapScope)
                     .allowsHitTesting(false)
             }
             .padding()
+        }
+        .overlay(alignment: .bottom) {
+            TimetableScrubberOverlay(store: store, trains: trains, previewClock: previewClock)
+                .padding(.bottom, panelClearance + 8)
+                .padding(.trailing, max(0, insets.trailing - canvas.safeTrailing))
         }
         .overlay(alignment: .topTrailing) {
             MapControlsStack(

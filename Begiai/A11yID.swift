@@ -13,6 +13,9 @@ enum A11yID {
         static let perspective = "map.perspective"
         static let fitNetwork = "map.fitNetwork"
         static let statusPill = "map.statusPill"
+        static let scrubberPlay = "map.scrubberPlay"
+        static let scrubberTimeline = "map.scrubberTimeline"
+        static let scrubberNow = "map.scrubberNow"
         static let displayOptions = "map.displayOptions"
         static let appearancePicker = "map.appearancePicker"
         static let starredStation = "map.starredStation"
@@ -119,6 +122,9 @@ enum A11yID {
         Entry(id: Map.perspective, element: "the 3D/2D perspective button on the map", screen: "Map"),
         Entry(id: Map.fitNetwork, element: "the button that fits all of Lithuania on the map", screen: "Map"),
         Entry(id: Map.statusPill, element: "the Vilnius clock and running train count pill on the map", screen: "Map"),
+        Entry(id: Map.scrubberPlay, element: "the play and pause button on the timetable scrubber", screen: "Map"),
+        Entry(id: Map.scrubberTimeline, element: "the 24-hour timetable histogram and playhead scrubber", screen: "Map"),
+        Entry(id: Map.scrubberNow, element: "the Now button that returns the map to live time", screen: "Map"),
         Entry(id: Map.displayOptions, element: "the display options button on the map", screen: "Map"),
         Entry(id: Map.appearancePicker, element: "the Auto, Light and Dark map appearance picker", screen: "Map, About"),
         Entry(id: Map.firstTrain, element: "the first train on the night card", screen: "Map"),

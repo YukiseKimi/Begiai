@@ -22,6 +22,8 @@ struct RootView: View {
     /// Stable router injected once into the environment so `RootView` redraws never pass fresh
     /// closures down to the Line Diagram spine buttons.
     @State private var trainRouter = TrainMapRouter()
+    /// Shared preview clock for the map's 24-hour timetable scrubber.
+    @State private var previewClock = PreviewClock()
 
     var body: some View {
         TabView(selection: $tab) {
@@ -33,11 +35,12 @@ struct RootView: View {
             }
         }
         .environment(trainRouter)
+        .environment(previewClock)
         .onChange(of: store.revision, initial: true) {
             trainRouter.openTrain = { train in
                 // The train opens on the map; a station open on the diagram closes.
                 diagramStation = nil
-                let running = store.engine?.runningTrain(train, at: time.now) != nil
+                let running = store.engine?.runningTrain(train, at: previewClock.currentDate(base: time)) != nil
                 openOnMap(train, keepingZoom: true, follow: running)
             }
         }
@@ -81,6 +84,7 @@ struct RootView: View {
     private func openLink() {
         guard let link, let engine = store.engine else { return }
         self.link = nil
+        previewClock.resetToLive()
         tab = .map
         if let train = engine.train(for: link, at: time.now) {
             linkedTrainGone = false
