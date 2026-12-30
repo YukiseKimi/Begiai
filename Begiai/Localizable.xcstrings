@@ -1063,6 +1063,96 @@
         }
       }
     },
+    "LineDetail.Hint" : {
+      "comment" : "VoiceOver hint on a line row that opens the line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows trains and stops on this line."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rodo šios linijos traukinius ir stotis."
+          }
+        }
+      }
+    },
+    "LineDetail.NoTrainsNow" : {
+      "comment" : "Shown in the Running now section of a line's detail page when no train currently runs on that line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trains running on this line now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Šiuo metu šioje linijoje traukinių nėra"
+          }
+        }
+      }
+    },
+    "LineDetail.Stops" : {
+      "comment" : "Section header for the ordered stops on a line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stops"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stotys"
+          }
+        }
+      }
+    },
+    "LineDetail.Train" : {
+      "comment" : "On a line's detail page: an active train's first departure time and destination.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@ → %2$(destination)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$(time)@ → %2$(destination)@"
+          }
+        }
+      }
+    },
+    "LineDetail.TrainsNow" : {
+      "comment" : "Section header for active trains running on a line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dabar važiuoja"
+          }
+        }
+      }
+    },
     "Location.Denied" : {
       "comment" : "Note at the top of the map panel after the Locate button is tapped when the app may not use the location.",
       "extractionState" : "manual",
@@ -1352,19 +1442,19 @@
       }
     },
     "Map.Search" : {
-      "comment" : "Placeholder of the search field in the map panel that finds a station by name.",
+      "comment" : "Placeholder of the search field in the map panel that finds a station or line by name.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find a station"
+            "value" : "Find a station or line"
           }
         },
         "lt" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ieškoti stoties"
+            "value" : "Ieškoti stoties arba linijos"
           }
         }
       }
@@ -1388,19 +1478,37 @@
       }
     },
     "Map.SearchNone" : {
-      "comment" : "Shown in the map panel when no station's name holds the text typed in the search field.",
+      "comment" : "Shown in the map panel when neither a station nor a line matches the text typed in the search field.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No station found"
+            "value" : "No station or line found"
           }
         },
         "lt" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Stotis nerasta"
+            "value" : "Stotis ar linija nerasta"
+          }
+        }
+      }
+    },
+    "Map.SearchStations" : {
+      "comment" : "Section header for stations in unified search results when both stations and lines match.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stations"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stotys"
           }
         }
       }
@@ -1689,6 +1797,24 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Keisti skydelio aukštį"
+          }
+        }
+      }
+    },
+    "Search.NextDeparture" : {
+      "comment" : "Accessibility value on a station search result giving its next departure clock time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %1$(time)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kitas: %1$(time)@"
           }
         }
       }

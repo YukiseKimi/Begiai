@@ -36,6 +36,10 @@ public struct MotionEngine: Sendable {
     public let stationNames: [String]
     /// Station names pre-folded for diacritic-insensitive search.
     public let foldedStationNames: [String]
+    /// Line names pre-folded for diacritic-insensitive search.
+    public let foldedLineNames: [String]
+    /// Sorted unique line indices calling at each station, by station index.
+    public let linesByStation: [[Int]]
     /// First station index for each station name, for O(1) lookup of starred stations.
     public let stationIndexByName: [String: Int]
     /// How many trips call at each station, by station index: the search puts busier stations
@@ -53,6 +57,7 @@ public struct MotionEngine: Sendable {
         let names = timetable.stations.map(\.name)
         stationNames = names
         foldedStationNames = names.map(StationSearch.fold)
+        foldedLineNames = timetable.lines.map { StationSearch.fold($0.name) }
         var byName: [String: Int] = Dictionary(minimumCapacity: names.count)
         for (index, name) in names.enumerated() where byName[name] == nil {
             byName[name] = index
@@ -60,15 +65,22 @@ public struct MotionEngine: Sendable {
         stationIndexByName = byName
         callsPerStation = timetable.callsPerStation
         var byStation = Array(repeating: [(trip: Int, stop: Int)](), count: timetable.stations.count)
+        var lineSetsByStation = Array(repeating: Set<Int>(), count: timetable.stations.count)
         for (tripIndex, trip) in timetable.trips.enumerated() {
-            for stopIndex in trip.stops.indices.dropLast() {
+            let validLine = timetable.lines.indices.contains(trip.line)
+            for stopIndex in trip.stops.indices {
                 let station = trip.stops[stopIndex].station
-                if byStation.indices.contains(station) {
+                guard byStation.indices.contains(station) else { continue }
+                if stopIndex < trip.stops.count - 1 {
                     byStation[station].append((tripIndex, stopIndex))
+                }
+                if validLine {
+                    lineSetsByStation[station].insert(trip.line)
                 }
             }
         }
         callsByStation = byStation
+        linesByStation = lineSetsByStation.map { $0.sorted() }
         let builtSchedules = timetable.trips.map(Self.times)
         schedules = builtSchedules
         tripWindows = zip(timetable.trips, builtSchedules).map { trip, schedule in

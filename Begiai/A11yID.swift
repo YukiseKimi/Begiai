@@ -19,6 +19,7 @@ enum A11yID {
         static let stationChip = "map.stationChip"
         static let search = "map.search"
         static let searchResult = "map.searchResult"
+        static let lineSearchResult = "map.lineSearchResult"
         static let column = "map.column"
         static let trainGone = "map.trainGone"
     }
@@ -37,6 +38,15 @@ enum A11yID {
         static let back = "board.back"
         static let row = "board.row"
         static let star = "board.star"
+    }
+
+    enum LineDetail {
+        static let title = "lineDetail.title"
+        static let back = "lineDetail.back"
+        static let star = "lineDetail.star"
+        static let frequency = "lineDetail.frequency"
+        static let train = "lineDetail.train"
+        static let stop = "lineDetail.stop"
     }
 
     enum LineDiagram {
@@ -115,14 +125,21 @@ enum A11yID {
         Entry(id: Map.station, element: "each station marker on the map", screen: "Map"),
         Entry(id: Map.starredStation, element: "each starred station with its next train, above the lines", screen: "Map"),
         Entry(id: Map.stationChip, element: "the station button over a chosen train that stands at a station", screen: "Map"),
-        Entry(id: Map.search, element: "the field that finds a station, above the line filter", screen: "Map"),
+        Entry(id: Map.search, element: "the field that finds a station or line, above the line filter", screen: "Map"),
         Entry(id: Map.searchResult, element: "each station found by the search field", screen: "Map"),
+        Entry(id: Map.lineSearchResult, element: "each line found by the search field", screen: "Map"),
         Entry(id: Map.column, element: "the glass column that holds the panel beside the map on a wide screen", screen: "Map"),
         Entry(id: Map.trainGone, element: "the note that a linked train has finished its trip", screen: "Map"),
         Entry(id: Board.title, element: "the station name on its board", screen: "Board"),
         Entry(id: Board.back, element: "the Lines button on a station board, or its Close button in a sheet", screen: "Board"),
         Entry(id: Board.row, element: "each departure on a station board", screen: "Board"),
         Entry(id: Board.star, element: "the star button of a station board", screen: "Board"),
+        Entry(id: LineDetail.title, element: "the line name on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.back, element: "the Lines button on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.star, element: "the star button on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.frequency, element: "how often trains leave on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.train, element: "each active train on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.stop, element: "each ordered stop on a line detail page", screen: "Line Detail"),
         Entry(id: LineDiagram.page, element: "the name of the line on the Line Diagram tab", screen: "Line Diagram"),
         Entry(id: LineDiagram.chip, element: "each line chip at the top of the Line Diagram", screen: "Line Diagram"),
         Entry(id: LineDiagram.frequency, element: "how often the trains of the chosen line leave", screen: "Line Diagram"),

@@ -1,7 +1,7 @@
 import BegiaiKit
 import SwiftUI
 
-/// The field above the line filter that finds a station by name.
+/// The field above the line filter that finds a station or line by name.
 struct StationSearchField: View {
     @Bindable var query: StationQuery
     /// The map tab holds the focus: it raises the panel for the keyboard, and puts the keyboard
@@ -58,30 +58,40 @@ struct StationSearchField: View {
     }
 }
 
-/// The stations whose names hold the search, in place of the lines; a tap opens a board.
+/// Unified station and line search results in the map panel: stations show serving line dots and
+/// next departure time; lines open their detail page and frame the line corridor on the map.
 struct StationResults: View {
-    let names: [String]
-    /// Pre-folded station names for diacritic-insensitive matching without per-keystroke folding.
-    var foldedNames: [String]?
-    /// The trips that call at each station, which put the busier stations first.
-    var calls: [Int] = []
+    let engine: MotionEngine
+    let now: Date
+    let settled: [TrainState]
     let query: StationQuery
-    @Binding var selection: PageSelection?
-    /// The sheet's height, which a result lowers.
-    @Binding var height: PanelHeight
+    @State private var stations: [FoundStation] = []
+    @State private var lines: [FoundLine] = []
 
     var body: some View {
-        let matched =
-            if let foldedNames {
-                StationSearch.matches(query.text, inFolded: foldedNames, calls: calls)
-            } else {
-                StationSearch.matches(query.text, in: names, calls: calls)
-            }
-        let found = matched.map { FoundStation(index: $0, name: names[$0]) }
+        let isEmpty = stations.isEmpty && lines.isEmpty
         List {
-            ForEach(found) { station in
-                StationResultRow(station: station, selection: $selection, height: $height)
-                    .listRowBackground(Color.clear)
+            if !stations.isEmpty {
+                Section {
+                    ForEach(stations) { station in
+                        StationResultRow(station: station)
+                            .listRowBackground(Color.clear)
+                    }
+                } header: {
+                    if !lines.isEmpty {
+                        Text(.mapSearchStations)
+                    }
+                }
+            }
+            if !lines.isEmpty {
+                Section {
+                    ForEach(lines) { line in
+                        LineResultRow(line: line)
+                            .listRowBackground(Color.clear)
+                    }
+                } header: {
+                    Text(.mapLines)
+                }
             }
         }
         .listStyle(.plain)
@@ -90,49 +100,220 @@ struct StationResults: View {
         // The note stays in place as the rider types, and shows only while nothing is found.
         .overlay {
             ContentUnavailableView(.mapSearchNone, systemImage: "magnifyingglass")
-                .opacity(found.isEmpty ? 1 : 0)
-                .allowsHitTesting(found.isEmpty)
-                .accessibilityHidden(!found.isEmpty)
+                .opacity(isEmpty ? 1 : 0)
+                .allowsHitTesting(isEmpty)
+                .accessibilityHidden(!isEmpty)
         }
+        .onChange(
+            of: SearchKey(
+                queryRevision: query.revision,
+                minute: Int(now.timeIntervalSinceReferenceDate / 60),
+                feedDate: engine.timetable.feedDate,
+                settledCount: settled.count),
+            initial: true
+        ) {
+            refresh()
+        }
+    }
+
+    private func refresh() {
+        let text = query.text
+        let stationIndices = StationSearch.matches(
+            text, inFolded: engine.foldedStationNames, calls: engine.callsPerStation)
+        let nextStations = stationIndices.map { index in
+            let lineDots =
+                engine.linesByStation.indices.contains(index)
+                ? Array(engine.linesByStation[index].prefix(6)) : []
+            let nextTime = engine.departures(from: index, at: now, limit: 1).first?.time.vilniusTime
+            return FoundStation(
+                index: index, name: engine.stationNames[index], lines: lineDots, nextTime: nextTime)
+        }
+        if nextStations != stations { stations = nextStations }
+
+        let summaries = engine.lineSummaries(at: now, trains: settled)
+        let lineCount = engine.timetable.lines.count
+        var trainsByLine = Array(repeating: 0, count: lineCount)
+        var tripsByLine = Array(repeating: 0, count: lineCount)
+        for summary in summaries where trainsByLine.indices.contains(summary.id) {
+            trainsByLine[summary.id] = summary.trainsNow
+            tripsByLine[summary.id] = summary.tripsToday
+        }
+        let lineIndices = StationSearch.matches(
+            text, inFolded: engine.foldedLineNames, calls: tripsByLine)
+        let nextLines = lineIndices.map { index in
+            FoundLine(
+                index: index, name: engine.timetable.lines[index].name, trainsNow: trainsByLine[index])
+        }
+        if nextLines != lines { lines = nextLines }
     }
 }
 
-/// A station the search found.
-private struct FoundStation: Identifiable {
+private struct SearchKey: Equatable {
+    let queryRevision: Int
+    let minute: Int
+    let feedDate: Int
+    let settledCount: Int
+}
+
+/// A station matched by search, with up to six serving line indices and its next departure clock time.
+private struct FoundStation: Identifiable, Equatable {
     let index: Int
     let name: String
+    let lines: [Int]
+    let nextTime: String?
+
+    var id: Int { index }
+}
+
+/// A line matched by search, with its active train count.
+private struct FoundLine: Identifiable, Equatable {
+    let index: Int
+    let name: String
+    let trainsNow: Int
 
     var id: Int { index }
 }
 
 private struct StationResultRow: View {
     let station: FoundStation
-    @Binding var selection: PageSelection?
-    @Binding var height: PanelHeight
+    @Environment(\.mapPanelRouter) private var router
 
     var body: some View {
         Button {
-            selection = .station(station.index)
             // The search raised the panel; at half height the map shows again beside the board.
-            height = .half
+            router?.openStation(station.index, lowerPanel: true)
         } label: {
-            Text(verbatim: station.name)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
+            StationResultLabel(name: station.name, lines: station.lines, nextTime: station.nextTime)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: station.name))
+        .accessibilityValue(station.nextTime.map { Text(.searchNextDeparture(time: $0)) } ?? Text(verbatim: ""))
         .accessibilityHint(Text(.boardStationHint))
         .accessibilityIdentifier(A11yID.Map.searchResult)
     }
 }
 
+private struct StationResultLabel: View {
+    let name: String
+    let lines: [Int]
+    let nextTime: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        layout {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: name)
+                    .font(.body)
+                if !lines.isEmpty {
+                    StationLineDots(lines: lines)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let nextTime {
+                Text(verbatim: nextTime)
+                    .font(.subheadline)
+                    .foregroundStyle(.quietText)
+                    .monospacedDigit()
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
+    }
+}
+
+private struct StationLineDots: View {
+    let lines: [Int]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(lines, id: \.self) { line in
+                LineDot(line: line)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct LineDot: View {
+    let line: Int
+    @Environment(\.linePalette) private var palette
+
+    var body: some View {
+        Circle()
+            .fill(palette.color(forLine: line))
+            .frame(width: 8, height: 8)
+    }
+}
+
+private struct LineResultRow: View {
+    let line: FoundLine
+    @Environment(\.mapPanelRouter) private var router
+
+    var body: some View {
+        Button {
+            // The search raised the panel; at half height the framed line corridor shows above it.
+            router?.openLine(line.index, lowerPanel: true)
+        } label: {
+            LineResultLabel(line: line.index, name: line.name, trainsNow: line.trainsNow)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityInputLabels([Text(verbatim: line.name)])
+        .accessibilityHint(Text(.lineDetailHint))
+        .accessibilityIdentifier(A11yID.Map.lineSearchResult)
+    }
+}
+
+private struct LineResultLabel: View {
+    let line: Int
+    let name: String
+    let trainsNow: Int
+    @Environment(\.linePalette) private var palette
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(palette.color(forLine: line))
+                .frame(width: 5, height: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: name)
+                    .font(.body.weight(.medium))
+                Text(.lineTrainsNow(count: trainsNow))
+                    .font(.subheadline)
+                    .foregroundStyle(.quietText)
+                    .monospacedDigit()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
+    }
+}
+
 #Preview {
-    @Previewable @State var query = StationQuery(text: "kai")
+    @Previewable @State var query = StationQuery(text: "kau")
     @Previewable @FocusState var focused: Bool
+    let timetable = Timetable(
+        feedDate: 20_261_119,
+        stations: [
+            Station(name: "Vilnius", coordinate: Coordinate(latitude: 54.67, longitude: 25.28)),
+            Station(name: "Kaišiadorys", coordinate: Coordinate(latitude: 54.86, longitude: 24.45)),
+            Station(name: "Kaunas", coordinate: Coordinate(latitude: 54.89, longitude: 23.93)),
+        ],
+        lines: [Line(name: "Vilnius – Kaunas", ends: [0, 2], international: false)],
+        shapes: [], trips: [], services: [])
     VStack {
         StationSearchField(query: query, focused: $focused)
             .padding(.horizontal)
-        StationResults(
-            names: ["Vilnius", "Kaišiadorys", "Kaunas"], query: query, selection: .constant(nil), height: .constant(.full))
+        StationResults(engine: MotionEngine(timetable: timetable), now: .now, settled: [], query: query)
     }
 }

@@ -7,6 +7,30 @@ struct LineRow: View {
     let name: String
     let trainsNow: Int
     let starred: Bool
+    @Environment(\.mapPanelRouter) private var router
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                router?.openLine(line)
+            } label: {
+                LineRowLabel(line: line, name: name, trainsNow: trainsNow)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityInputLabels([Text(verbatim: name)])
+            .accessibilityHint(Text(.lineDetailHint))
+            .accessibilityIdentifier(A11yID.Map.lineName)
+            StarButton(kind: .line, name: name, starred: starred)
+                .accessibilityIdentifier(A11yID.Map.lineStar)
+        }
+    }
+}
+
+private struct LineRowLabel: View {
+    let line: Int
+    let name: String
+    let trainsNow: Int
     @Environment(\.linePalette) private var palette
 
     var body: some View {
@@ -23,12 +47,10 @@ struct LineRow: View {
                     .foregroundStyle(.quietText)
                     .monospacedDigit()
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(A11yID.Map.lineName)
-            Spacer()
-            StarButton(kind: .line, name: name, starred: starred)
-                .accessibilityIdentifier(A11yID.Map.lineStar)
+            Spacer(minLength: 8)
         }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
     }
 }
 
