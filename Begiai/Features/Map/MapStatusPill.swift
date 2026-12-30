@@ -56,9 +56,14 @@ struct MapStatusPillLabel: View {
     var isExpanded = false
     var runKind: PreviewClock.RunKind = .live
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        Sized(timeText: timeText, runningCount: runningCount, isExpanded: isExpanded, runKind: runKind)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        Sized(
+            timeText: timeText, runningCount: runningCount, isExpanded: isExpanded, runKind: runKind,
+            solidBackdrop: typeSize.isAccessibilitySize
+        )
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private struct Sized: View {
@@ -66,6 +71,7 @@ struct MapStatusPillLabel: View {
         let runningCount: Int
         let isExpanded: Bool
         let runKind: PreviewClock.RunKind
+        let solidBackdrop: Bool
         @ScaledMetric(relativeTo: .footnote) private var dotSize = 7.0
         @ScaledMetric(relativeTo: .title3) private var minHeight = 44.0
 
@@ -100,20 +106,19 @@ struct MapStatusPillLabel: View {
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                 Text(verbatim: "·")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.quietText)
                     .accessibilityHidden(true)
                 Text(.mapStatusTrains(count: runningCount))
                     .font(.subheadline.weight(.medium))
                     .monospacedDigit()
                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.quietText)
                     .accessibilityHidden(true)
             }
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 14)
             .frame(minHeight: minHeight)
+            .background(solidBackdrop ? Color(.systemBackground) : .clear, in: .capsule)
             .glassEffect(in: .capsule)
         }
     }

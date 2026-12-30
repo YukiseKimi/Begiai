@@ -75,6 +75,8 @@ struct StationMapLabel: View {
 
     private static let horizontalPadding: CGFloat = 3
     private static let verticalPadding: CGFloat = 2
+    /// Cartographic map labels cap Dynamic Type so hub names stay legible without covering tracks at AX sizes.
+    private static let maximumTypeSize: DynamicTypeSize = .xxLarge
 
     var body: some View {
         let halo = haloColor
@@ -100,6 +102,7 @@ struct StationMapLabel: View {
             }
             .padding(.horizontal, Self.horizontalPadding)
             .padding(.vertical, Self.verticalPadding)
+            .dynamicTypeSize(...Self.maximumTypeSize)
             .accessibilityHidden(true)
     }
 
@@ -117,7 +120,8 @@ struct StationMapLabel: View {
         prominent: Bool,
         dynamicTypeSize: DynamicTypeSize
     ) -> CGSize {
-        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
+        let clamped = min(dynamicTypeSize, maximumTypeSize)
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(clamped))
         let base = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
         let font = UIFont.systemFont(ofSize: base.pointSize, weight: prominent ? .bold : .semibold)
         let raw = (name as NSString).size(withAttributes: [.font: font])

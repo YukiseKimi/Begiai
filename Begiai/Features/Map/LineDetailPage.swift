@@ -134,7 +134,10 @@ struct LineDetailContent: View {
         ) {
             refreshStops()
         }
-        .onChange(of: LineFrequencyKey(line: line, day: ServiceDate(now), feedDate: engine.timetable.feedDate), initial: true) {
+        .onChange(
+            of: LineFrequencyKey(line: line, day: ServiceDate(now), feedDate: engine.timetable.feedDate, visible: factsScroll),
+            initial: true
+        ) {
             if factsScroll {
                 frequency = engine.frequency(of: line, on: ServiceDate(now))
             }
@@ -310,6 +313,7 @@ private struct LineFrequencyKey: Equatable {
     let line: Int
     let day: ServiceDate
     let feedDate: Int
+    var visible = true
 }
 
 private struct LineTrainsKey: Equatable {

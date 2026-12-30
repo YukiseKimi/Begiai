@@ -50,7 +50,10 @@ struct MapTab: View {
         let chosen = chosenTrain
         let timeline = chosenTimeline(for: chosen)
         let settled = trains.settled(for: store.revision)
-        let followControl = chosen.flatMap { train in timeline.flatMap { makeFollowControl(train, timeline: $0) } }
+        // Lock Screen Live Activities follow real time, so hide Follow while scrubbing a preview time.
+        let followControl =
+            previewClock.isPreviewing
+            ? nil : chosen.flatMap { train in timeline.flatMap { makeFollowControl(train, timeline: $0) } }
         let color = selectedTrainColor
         Group {
             if #available(iOS 27.1, *), sizeClass == .regular {
