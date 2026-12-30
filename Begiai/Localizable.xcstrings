@@ -1135,6 +1135,24 @@
         }
       }
     },
+    "Map.DisplayOptions" : {
+      "comment" : "VoiceOver label of the button on the map that opens quick display options.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display options"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rodymo parinktys"
+          }
+        }
+      }
+    },
     "Map.FitLithuania" : {
       "comment" : "VoiceOver label of the button that resets the map to show all of Lithuania.",
       "extractionState" : "manual",
@@ -1383,6 +1401,78 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Stotis nerasta"
+          }
+        }
+      }
+    },
+    "Map.StatusSummary" : {
+      "comment" : "Large Content Viewer summary of the map status pill: Vilnius time and running train count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@ · %2$(trains)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$(time)@ · %2$(trains)@"
+          }
+        }
+      }
+    },
+    "Map.StatusTrains" : {
+      "comment" : "Compact train count inside the floating clock pill on the map. count is the number of running trains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$(count)lld train"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$(count)lld trains"
+                }
+              }
+            }
+          }
+        },
+        "lt" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%1$(count)lld traukiniai"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%1$(count)lld traukinio"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%1$(count)lld traukinys"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%1$(count)lld traukinių"
+                }
+              }
+            }
           }
         }
       }

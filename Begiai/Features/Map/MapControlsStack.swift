@@ -3,7 +3,8 @@ import MapKit
 import SwiftUI
 
 /// Compact right-edge Liquid Glass control stack: a unified camera pill (Locate, `3D`/`2D`,
-/// and fit Lithuania) above About and the auto-hiding MapKit compass.
+/// and fit Lithuania) above a secondary pill (Display options and About) and the auto-hiding
+/// MapKit compass.
 struct MapControlsStack: View {
     let timetable: Timetable?
     let canvas: MapCanvasState
@@ -29,7 +30,14 @@ struct MapControlsStack: View {
                 }
                 .glassEffect(in: .capsule)
 
-                AboutButton(timetable: timetable)
+                VStack(spacing: 0) {
+                    MapDisplayOptionsButton(standalone: false)
+                    Divider()
+                        .frame(width: 24)
+                    AboutButton(timetable: timetable, standalone: false)
+                }
+                .glassEffect(in: .capsule)
+
                 MapCompass(scope: mapScope)
             }
         }

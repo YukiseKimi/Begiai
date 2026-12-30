@@ -101,6 +101,7 @@ struct TrainsMap: View {
     @Namespace private var mapScope
     @Environment(\.linePalette) private var palette
     @Environment(\.markerStyle) private var markerStyle
+    @Environment(\.mapAppearance) private var mapAppearance
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
@@ -130,9 +131,7 @@ struct TrainsMap: View {
                 .standard(
                     elevation: canvas.is3D ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll)
             )
-            .mapControls {
-                MapScaleView()
-            }
+            .mapControls {}
             .accessibilityIdentifier(A11yID.Map.page)
             .onMapCameraChange { context in
                 trains.look(at: context.region, distance: context.camera.distance)
@@ -183,6 +182,14 @@ struct TrainsMap: View {
         }
         .safeAreaPadding(insets)
         .ignoresSafeArea()
+        .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 8) {
+                MapStatusPill(trains: trains, revision: store.revision)
+                MapScaleView(scope: mapScope)
+                    .allowsHitTesting(false)
+            }
+            .padding()
+        }
         .overlay(alignment: .topTrailing) {
             MapControlsStack(
                 timetable: store.timetable, canvas: canvas, position: $position, locationNote: $locationNote,
@@ -199,6 +206,7 @@ struct TrainsMap: View {
             if canvas.safeTrailing != $0 { canvas.safeTrailing = $0 }
         }
         .mapScope(mapScope)
+        .preferredColorScheme(mapAppearance.colorScheme)
     }
 
     /// Measures the ground under 100 points across the centre of the screen, so a rotated or

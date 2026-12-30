@@ -33,6 +33,13 @@ struct AboutScreen {
         return journey.wait(for: toggle, "the Larger markers switch", on: "About", file: file, line: line)
     }
 
+    /// The Map appearance segmented picker; scrolls to it.
+    func appearancePicker(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let picker = journey.element(A11yID.Map.appearancePicker)
+        for _ in 0..<4 where !picker.isHittable { journey.app.swipeUp() }
+        return journey.wait(for: picker, "the Map appearance picker", on: "About", file: file, line: line)
+    }
+
     func close(file: StaticString = #filePath, line: UInt = #line) {
         journey.wait(for: journey.element(A11yID.About.close), "the close button", on: "About", file: file, line: line).tap()
         XCTAssertTrue(journey.element(A11yID.About.close).waitForNonExistence(timeout: 5), "About: it stays open", file: file, line: line)

@@ -20,6 +20,8 @@ Generated from `Begiai/A11yID.swift` by `script/test.sh a11y`. Do not edit.
 | `map.locate` | the Locate button on the map | Map |
 | `map.perspective` | the 3D/2D perspective button on the map | Map |
 | `map.fitNetwork` | the button that fits all of Lithuania on the map | Map |
+| `map.statusPill` | the Vilnius clock and running train count pill on the map | Map |
+| `map.displayOptions` | the display options button on the map | Map |
 | `map.appearancePicker` | the Auto, Light and Dark map appearance picker | Map, About |
 | `map.firstTrain` | the first train on the night card | Map |
 | `map.station` | each station marker on the map | Map |
@@ -46,8 +48,8 @@ Generated from `Begiai/A11yID.swift` by `script/test.sh a11y`. Do not edit.
 | `about.timetableDate` | the date of the timetable in use | About |
 | `about.source` | the link to the timetable source | About |
 | `about.unofficial` | the note that the app is not from LTG | About |
-| `about.largerMarkers` | the Larger markers toggle | About |
-| `about.highContrast` | the High contrast toggle | About |
+| `about.largerMarkers` | the Larger markers toggle | About, Map |
+| `about.highContrast` | the High contrast toggle | About, Map |
 | `about.tipThanks` | the thank-you after a completed tip | About |
 | `about.tipWaiting` | the waiting note after a pending tip | About |
 | `about.tipFailed` | the failure note after a failed tip | About |

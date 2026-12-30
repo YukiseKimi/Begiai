@@ -380,7 +380,7 @@ struct MapScreen {
         // Beside a column the buttons at the top right stand where the spots are.
         let markers = journey.snapshotElements(identifiers: [
             A11yID.Map.train, A11yID.Map.station, A11yID.Map.perspective, A11yID.Map.fitNetwork,
-            A11yID.Map.locate, A11yID.About.open,
+            A11yID.Map.locate, A11yID.Map.statusPill, A11yID.Map.displayOptions, A11yID.About.open,
         ]).map { $0.frame.insetBy(dx: -30, dy: -30) }
         let size = journey.window.frame.size
         let spots = stride(from: 0.15, through: 0.6, by: 0.05).flatMap { x in
@@ -509,11 +509,54 @@ struct MapScreen {
         journey.wait(for: journey.element(A11yID.Map.fitNetwork), "the fit Lithuania button", on: "Map", file: file, line: line).tap()
     }
 
+    func expectStatusPill(time expectedTime: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let pill = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
+        if let expectedTime {
+            XCTAssertTrue(
+                pill.label.contains(expectedTime),
+                "Map: the status pill reads \(pill.label), expected time \(expectedTime)", file: file, line: line)
+        }
+        XCTAssertTrue(
+            pill.label.localizedCaseInsensitiveContains("train"),
+            "Map: the status pill reads \(pill.label), expected a train count", file: file, line: line)
+    }
+
+    func openDisplayOptions(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.displayOptions), "the Display options button", on: "Map", file: file, line: line)
+            .tap()
+        journey.wait(
+            for: journey.element(A11yID.Map.appearancePicker), "the map appearance picker", on: "Display options", file: file, line: line)
+    }
+
+    func selectAppearance(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let picker = journey.wait(
+            for: journey.element(A11yID.Map.appearancePicker), "the map appearance picker", on: "Display options", file: file, line: line)
+        let segment = journey.wait(
+            for: picker.buttons[name], "the \(name) appearance segment", on: "Display options", file: file, line: line)
+        segment.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: segment)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [selected], timeout: 3), .completed,
+            "Display options: \(name) did not become selected", file: file, line: line)
+    }
+
+    func dismissDisplayOptions(file: StaticString = #filePath, line: UInt = #line) {
+        let picker = journey.element(A11yID.Map.appearancePicker)
+        let window = journey.window.frame
+        let dismissPoint = CGPoint(x: 24, y: min(window.height - 60, picker.frame.maxY + 140))
+        journey.spot(dismissPoint).tap()
+        XCTAssertTrue(
+            picker.waitForNonExistence(timeout: 5), "Display options: the popover stayed open after tapping outside",
+            file: file, line: line)
+    }
+
     func expectControlsClearOfColumn(columnMinX: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
         for (id, name) in [
+            (A11yID.Map.statusPill, "the map status pill"),
             (A11yID.Map.perspective, "the 3D/2D button"),
             (A11yID.Map.fitNetwork, "the fit Lithuania button"),
             (A11yID.Map.locate, "the Locate button"),
+            (A11yID.Map.displayOptions, "the Display options button"),
             (A11yID.About.open, "the About button"),
         ] {
             let button = journey.wait(for: journey.element(id), name, on: "Map", file: file, line: line)

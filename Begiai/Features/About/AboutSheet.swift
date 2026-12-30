@@ -4,16 +4,17 @@ import SwiftUI
 /// The ⓘ button on the map. It opens About.
 struct AboutButton: View {
     let timetable: Timetable?
+    /// False when grouped inside a shared Liquid Glass pill to avoid nested glass effects.
+    var standalone = true
     @State private var showsAbout = false
 
     var body: some View {
-        Button {
+        let button = Button {
             showsAbout = true
         } label: {
             MapCircleLabel(systemName: "info")
         }
         .buttonStyle(.plain)
-        .glassEffect(in: .circle)
         .accessibilityLabel(Text(.aboutOpen))
         .accessibilityShowsLargeContentViewer {
             Label {
@@ -25,6 +26,12 @@ struct AboutButton: View {
         .accessibilityIdentifier(A11yID.About.open)
         .sheet(isPresented: $showsAbout) {
             AboutSheet(timetable: timetable)
+        }
+
+        if standalone {
+            button.glassEffect(in: .circle)
+        } else {
+            button
         }
     }
 }
