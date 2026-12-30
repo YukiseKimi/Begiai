@@ -84,17 +84,14 @@ private struct PerspectiveButton: View {
 
 private struct PerspectiveLabel: View {
     let is3D: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title3) private var size = 44.0
 
     var body: some View {
-        Sized(is3D: is3D)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-
-    private struct Sized: View {
-        let is3D: Bool
-        @ScaledMetric(relativeTo: .title3) private var size = 44.0
-
-        var body: some View {
+        if typeSize.isAccessibilitySize {
+            MapCircleLabel(systemName: is3D ? "view.2d" : "view.3d")
+                .foregroundStyle(is3D ? Color.accentColor : Color.primary)
+        } else {
             Text(verbatim: is3D ? "2D" : "3D")
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(is3D ? Color.accentColor : Color.primary)

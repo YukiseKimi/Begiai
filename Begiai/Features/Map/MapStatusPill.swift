@@ -30,6 +30,14 @@ struct MapStatusPill: View {
             }
             .buttonStyle(.plain)
             .sensoryFeedback(.selection, trigger: previewClock.isExpanded)
+            .accessibilityLabel(
+                Text(
+                    .mapStatusSummary(
+                        time: timeText,
+                        trains: String(localized: .mapStatusTrains(count: runningCount))
+                    )
+                )
+            )
             .accessibilityValue(previewClock.runKind.accessibilityStatus.map { Text($0) } ?? Text(verbatim: ""))
             .accessibilityHint(Text(previewClock.isExpanded ? .mapScrubberHideHint : .mapScrubberShowHint))
             .accessibilityShowsLargeContentViewer {
@@ -50,6 +58,8 @@ struct MapStatusPill: View {
 }
 
 /// Pure visual capsule for the Vilnius clock and train count, wrapped by `MapStatusPill` as a button label.
+/// Switches to an icon-only capsule at accessibility text sizes (matching `IconOnlyAtLargeSizes`) so the
+/// HUD never clips or crowds the map while Large Content Viewer and VoiceOver keep the full summary.
 struct MapStatusPillLabel: View {
     let timeText: String
     let runningCount: Int
@@ -59,19 +69,62 @@ struct MapStatusPillLabel: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Sized(
-            timeText: timeText, runningCount: runningCount, isExpanded: isExpanded, runKind: runKind,
-            solidBackdrop: typeSize.isAccessibilitySize
-        )
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        if typeSize.isAccessibilitySize {
+            CompactPill(isExpanded: isExpanded, runKind: runKind, runningCount: runningCount)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        } else {
+            FullPill(
+                timeText: timeText, runningCount: runningCount, isExpanded: isExpanded, runKind: runKind
+            )
+        }
     }
 
-    private struct Sized: View {
+    private struct CompactPill: View {
+        let isExpanded: Bool
+        let runKind: PreviewClock.RunKind
+        let runningCount: Int
+        @ScaledMetric(relativeTo: .footnote) private var dotSize = 7.0
+        @ScaledMetric(relativeTo: .title3) private var minHeight = 44.0
+
+        private var dotColor: Color {
+            switch runKind {
+            case .live: runningCount > 0 ? Color.green : Color.orange.opacity(0.8)
+            case .paused, .playing: Color.orange
+            }
+        }
+
+        private var symbolName: String {
+            switch runKind {
+            case .live: "clock"
+            case .paused: "clock.arrow.trianglehead.counterclockwise.rotate.90"
+            case .playing: "play.fill"
+            }
+        }
+
+        var body: some View {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: dotSize, height: dotSize)
+                Image(systemName: symbolName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(runKind == .live ? Color.primary : Color.orange)
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                    .font(.caption2.weight(.semibold))
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: minHeight)
+            .background(Color(.systemBackground), in: .capsule)
+            .glassEffect(in: .capsule)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private struct FullPill: View {
         let timeText: String
         let runningCount: Int
         let isExpanded: Bool
         let runKind: PreviewClock.RunKind
-        let solidBackdrop: Bool
         @ScaledMetric(relativeTo: .footnote) private var dotSize = 7.0
         @ScaledMetric(relativeTo: .title3) private var minHeight = 44.0
 
@@ -118,7 +171,6 @@ struct MapStatusPillLabel: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 14)
             .frame(minHeight: minHeight)
-            .background(solidBackdrop ? Color(.systemBackground) : .clear, in: .capsule)
             .glassEffect(in: .capsule)
         }
     }
