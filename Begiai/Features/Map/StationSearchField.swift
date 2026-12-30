@@ -66,9 +66,6 @@ struct StationResults: View {
     /// The trips that call at each station, which put the busier stations first.
     var calls: [Int] = []
     let query: StationQuery
-    @Binding var selection: PageSelection?
-    /// The sheet's height, which a result lowers.
-    @Binding var height: PanelHeight
 
     var body: some View {
         let matched =
@@ -80,7 +77,7 @@ struct StationResults: View {
         let found = matched.map { FoundStation(index: $0, name: names[$0]) }
         List {
             ForEach(found) { station in
-                StationResultRow(station: station, selection: $selection, height: $height)
+                StationResultRow(station: station)
                     .listRowBackground(Color.clear)
             }
         }
@@ -107,14 +104,12 @@ private struct FoundStation: Identifiable {
 
 private struct StationResultRow: View {
     let station: FoundStation
-    @Binding var selection: PageSelection?
-    @Binding var height: PanelHeight
+    @Environment(\.mapPanelRouter) private var router
 
     var body: some View {
         Button {
-            selection = .station(station.index)
             // The search raised the panel; at half height the map shows again beside the board.
-            height = .half
+            router?.openStation(station.index, lowerPanel: true)
         } label: {
             Text(verbatim: station.name)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -132,7 +127,6 @@ private struct StationResultRow: View {
     VStack {
         StationSearchField(query: query, focused: $focused)
             .padding(.horizontal)
-        StationResults(
-            names: ["Vilnius", "Kaišiadorys", "Kaunas"], query: query, selection: .constant(nil), height: .constant(.full))
+        StationResults(names: ["Vilnius", "Kaišiadorys", "Kaunas"], query: query)
     }
 }

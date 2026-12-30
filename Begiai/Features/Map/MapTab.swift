@@ -33,6 +33,9 @@ struct MapTab: View {
     @State private var factsScroll = false
     @State private var filter: LineFilter = .all
     @State private var position: MapCameraPosition = .region(.lithuania)
+    /// Stable router owned once by `MapTab` so panel lists and rows open pages and request camera
+    /// framing without subscribing intermediate lists or rows to selection, height, or camera changes.
+    @State private var panelRouter = MapPanelRouter()
     @State private var query = StationQuery()
     /// The search field's focus. The tab holds it and the field reads it, so the field has the
     /// keyboard only while the panel is at full height.
@@ -52,9 +55,9 @@ struct MapTab: View {
             if #available(iOS 27.1, *), sizeClass == .regular {
                 MapColumn { insets in
                     TrainsMap(
-                        store: store, trains: trains, canvas: mapCanvas, position: $position, selection: $selection,
-                        following: $following, keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight,
-                        locationNote: $locationNote, insets: insets)
+                        store: store, trains: trains, canvas: mapCanvas, position: $position,
+                        panelRouter: panelRouter, selection: $selection, following: $following,
+                        keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote, insets: insets)
                 } panel: {
                     if store.state == .ready, let engine = store.engine, let now = trains.now {
                         VStack(spacing: 0) {
@@ -65,16 +68,16 @@ struct MapTab: View {
                             MapPanelContent(
                                 engine: engine, diagrams: store.diagrams, now: now, settled: settled, timeline: timeline, color: color,
                                 followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
-                                height: $panelHeight, filter: filter, query: query, locationNote: $locationNote, stars: stars)
+                                filter: filter, query: query, locationNote: $locationNote, stars: stars)
                         }
                     }
                 }
             } else {
                 ZStack(alignment: .bottom) {
                     TrainsMap(
-                        store: store, trains: trains, canvas: mapCanvas, position: $position, selection: $selection,
-                        following: $following, keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight,
-                        locationNote: $locationNote,
+                        store: store, trains: trains, canvas: mapCanvas, position: $position,
+                        panelRouter: panelRouter, selection: $selection, following: $following,
+                        keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote,
                         insets: EdgeInsets(
                             top: 0, leading: 0, bottom: store.state == .ready ? panelHeight.points(in: panelTotal) + panelBase : 0,
                             trailing: 0)
@@ -98,7 +101,6 @@ struct MapTab: View {
                                 MapPanelContent(
                                     engine: engine, diagrams: store.diagrams, now: now, settled: settled, timeline: timeline, color: color,
                                     followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
-                                    height: $panelHeight,
                                     filter: filter, query: query,
                                     locationNote: $locationNote, stars: stars)
                             }
@@ -111,6 +113,13 @@ struct MapTab: View {
                         }
                     }
                 }
+            }
+        }
+        .environment(\.mapPanelRouter, panelRouter)
+        .onAppear {
+            panelRouter.onSelect = { page, lowerPanel in
+                selection = page
+                if lowerPanel { panelHeight = .half }
             }
         }
         .task(id: TrainsRun(revision: store.revision, pace: pace)) {
@@ -180,6 +189,50 @@ struct MapTab: View {
     }
 }
 
+/// One-shot map camera focus request triggered by panel actions (line selection, station search,
+/// starred stations, and line detail stops), never by direct map marker taps.
+struct CameraFocusRequest: Equatable {
+    enum Target: Equatable {
+        case line(Int)
+        case station(Int)
+    }
+
+    let target: Target
+    /// Monotonic counter so re-selecting the same target still frames the camera again.
+    let sequence: Int
+
+    static func next(_ target: Target, after previous: Self?) -> Self {
+        Self(target: target, sequence: (previous?.sequence ?? 0) + 1)
+    }
+}
+
+/// Routes panel row actions to `MapTab`'s selection, panel height, and one-shot camera framing.
+/// Owned once by `MapTab` and injected via environment so lists and rows never re-evaluate on
+/// selection, height, or camera focus changes.
+@Observable
+final class MapPanelRouter {
+    private(set) var cameraFocus: CameraFocusRequest?
+    @ObservationIgnored var onSelect: ((PageSelection, Bool) -> Void)?
+
+    func openLine(_ line: Int, lowerPanel: Bool = false) {
+        onSelect?(.line(line), lowerPanel)
+        cameraFocus = .next(.line(line), after: cameraFocus)
+    }
+
+    func openStation(_ station: Int, lowerPanel: Bool = false) {
+        onSelect?(.station(station), lowerPanel)
+        cameraFocus = .next(.station(station), after: cameraFocus)
+    }
+
+    func openTrain(_ train: TrainState.ID) {
+        onSelect?(.train(train), false)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var mapPanelRouter: MapPanelRouter?
+}
+
 extension Coordinate {
     var location: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -190,6 +243,12 @@ extension MKCoordinateRegion {
     static let lithuania = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 55.25, longitude: 23.9),
         span: MKCoordinateSpan(latitudeDelta: 3.0, longitudeDelta: 6.4))
+
+    init(_ box: CoordinateBox) {
+        self.init(
+            center: box.center.location,
+            span: MKCoordinateSpan(latitudeDelta: box.latitudeDelta, longitudeDelta: box.longitudeDelta))
+    }
 }
 
 #Preview {

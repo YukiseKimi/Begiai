@@ -82,7 +82,6 @@ struct LineDetailContent: View {
     let now: Date
     let settled: [TrainState]
     var factsScroll = false
-    @Binding var selection: PageSelection?
     @Environment(\.linePalette) private var palette
     @State private var activeTrains: [LineActiveTrain] = []
     @State private var stops: [LineStopItem] = []
@@ -103,7 +102,7 @@ struct LineDetailContent: View {
                         .listRowBackground(Color.clear)
                 } else {
                     ForEach(activeTrains) { train in
-                        LineTrainRow(train: train, color: color, selection: $selection)
+                        LineTrainRow(train: train, color: color)
                             .listRowBackground(Color.clear)
                     }
                 }
@@ -113,7 +112,7 @@ struct LineDetailContent: View {
             if !stops.isEmpty {
                 Section {
                     ForEach(stops) { stop in
-                        LineStopRow(stop: stop, color: color, selection: $selection)
+                        LineStopRow(stop: stop, color: color)
                             .listRowBackground(Color.clear)
                     }
                 } header: {
@@ -184,12 +183,12 @@ struct LineDetailContent: View {
 private struct LineTrainRow: View {
     let train: LineActiveTrain
     let color: Color
-    @Binding var selection: PageSelection?
+    @Environment(\.mapPanelRouter) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button {
-            selection = .train(train.id)
+            router?.openTrain(train.id)
         } label: {
             let layout =
                 typeSize.isAccessibilitySize
@@ -240,11 +239,11 @@ private struct LineTrainRow: View {
 private struct LineStopRow: View {
     let stop: LineStopItem
     let color: Color
-    @Binding var selection: PageSelection?
+    @Environment(\.mapPanelRouter) private var router
 
     var body: some View {
         Button {
-            selection = .station(stop.id)
+            router?.openStation(stop.id)
         } label: {
             HStack(spacing: 12) {
                 LineDetailStopMark(color: color, isFirst: stop.isFirst, isLast: stop.isLast)

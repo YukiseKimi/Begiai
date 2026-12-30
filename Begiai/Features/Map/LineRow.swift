@@ -7,12 +7,12 @@ struct LineRow: View {
     let name: String
     let trainsNow: Int
     let starred: Bool
-    @Binding var selection: PageSelection?
+    @Environment(\.mapPanelRouter) private var router
 
     var body: some View {
         HStack(spacing: 12) {
             Button {
-                selection = .line(line)
+                router?.openLine(line)
             } label: {
                 LineRowLabel(line: line, name: name, trainsNow: trainsNow)
             }
@@ -55,6 +55,6 @@ private struct LineRowLabel: View {
 }
 
 #Preview {
-    LineRow(line: 0, name: "Vilnius – Kaunas", trainsNow: 4, starred: true, selection: .constant(nil))
+    LineRow(line: 0, name: "Vilnius – Kaunas", trainsNow: 4, starred: true)
         .padding()
 }

@@ -107,8 +107,6 @@ struct MapPanelContent: View {
     /// The train's or line's facts are the first row of its list, not in `MapPanelHeader`.
     let factsScroll: Bool
     @Binding var selection: PageSelection?
-    /// The sheet's height, which a search result lowers.
-    @Binding var height: PanelHeight
     let filter: LineFilter
     let query: StationQuery
     @Binding var locationNote: LocationNote?
@@ -137,13 +135,13 @@ struct MapPanelContent: View {
                     LineDetailContent(
                         engine: engine, line: index, name: engine.timetable.lines[index].name,
                         diagram: diagrams.indices.contains(index) ? diagrams[index] : nil,
-                        now: now, settled: settled, factsScroll: factsScroll, selection: $selection)
+                        now: now, settled: settled, factsScroll: factsScroll)
                 }
             case nil:
                 if query.searching {
                     StationResults(
                         names: engine.stationNames, foldedNames: engine.foldedStationNames, calls: engine.callsPerStation,
-                        query: query, selection: $selection, height: $height)
+                        query: query)
                 } else if settled.isEmpty, let first = engine.firstTrain(after: now) {
                     VStack(spacing: 12) {
                         StaleNote(since: engine.timetable.staleSince(on: ServiceDate(now)))
@@ -151,7 +149,7 @@ struct MapPanelContent: View {
                         FirstTrainCard(time: first.time, origin: first.origin, destination: first.destination)
                     }
                 } else {
-                    LineList(engine: engine, now: now, settled: settled, filter: filter, stars: stars, selection: $selection)
+                    LineList(engine: engine, now: now, settled: settled, filter: filter, stars: stars)
                 }
             }
         }
@@ -165,7 +163,6 @@ private struct LineList: View {
     let settled: [TrainState]
     let filter: LineFilter
     let stars: [Star]
-    @Binding var selection: PageSelection?
     @State private var rows: [LineRowItem] = []
     @State private var stations: [StarredStation] = []
     @State private var staleSince: ServiceDate?
@@ -199,7 +196,7 @@ private struct LineList: View {
             if !stations.isEmpty {
                 Section {
                     ForEach(stations) { station in
-                        StarredStationRow(station: station, selection: $selection)
+                        StarredStationRow(station: station)
                             .listRowBackground(Color.clear)
                     }
                 } header: {
@@ -208,7 +205,7 @@ private struct LineList: View {
             }
             Section {
                 ForEach(rows) { row in
-                    LineRow(line: row.id, name: row.name, trainsNow: row.trainsNow, starred: row.starred, selection: $selection)
+                    LineRow(line: row.id, name: row.name, trainsNow: row.trainsNow, starred: row.starred)
                         .listRowBackground(Color.clear)
                 }
             } header: {

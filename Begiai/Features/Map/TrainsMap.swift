@@ -86,6 +86,8 @@ struct TrainsMap: View {
     let trains: TrainsModel
     let canvas: MapCanvasState
     @Binding var position: MapCameraPosition
+    /// Router emitting one-shot camera framing requests from panel actions; direct map taps bypass it.
+    let panelRouter: MapPanelRouter
     @Binding var selection: PageSelection?
     /// The train the map keeps in its middle, nil while the map is free. Only the chosen train
     /// can be followed: choosing another, or none, lets it go.
@@ -103,6 +105,7 @@ struct TrainsMap: View {
     @Environment(\.markerStyle) private var markerStyle
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let open = MapOpener(selection: $selection, panelHeight: $panelHeight)
@@ -178,6 +181,9 @@ struct TrainsMap: View {
         .onChange(of: selection) { _, selection in
             if let following, selection != .train(following) { self.following = nil }
         }
+        .onChange(of: panelRouter.cameraFocus) { _, request in
+            applyCameraFocus(request)
+        }
         .onChange(of: position.positionedByUser) { _, byUser in
             if byUser { following = nil }
         }
@@ -236,6 +242,31 @@ struct TrainsMap: View {
                 MapFocus.activeLines(forLine: line, in: timetable)
             }
         canvas.activeLines = lines.isEmpty ? nil : lines
+    }
+
+    /// Frames a selected line corridor or centres a station chosen from panel lists/search.
+    private func applyCameraFocus(_ request: CameraFocusRequest?) {
+        guard let request, let timetable = store.timetable else { return }
+        switch request.target {
+        case .line(let line):
+            guard let box = MapBounds.box(forLine: line, in: timetable) else { return }
+            following = nil
+            canvas.setPitch(MapPerspective.flatPitch)
+            withAnimation(reduceMotion ? nil : .default) {
+                position = .region(MKCoordinateRegion(box))
+            }
+        case .station(let station):
+            guard timetable.stations.indices.contains(station) else { return }
+            following = nil
+            let camera = MapCamera(
+                centerCoordinate: timetable.stations[station].coordinate.location,
+                distance: min(canvas.cameraDistance, MapBounds.stationCameraDistance),
+                heading: canvas.cameraHeading,
+                pitch: canvas.cameraPitch)
+            withAnimation(reduceMotion ? nil : .default) {
+                position = .camera(camera)
+            }
+        }
     }
 
     private var casingColor: Color {
