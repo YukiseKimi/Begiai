@@ -41,6 +41,8 @@ final class TrainsModel {
     private(set) var cityZoom = false
     private(set) var trainInSight = false
     private(set) var standingStations: Set<Int> = []
+    /// Constant-time digest of active line assignments in `settled`, updated once per settle.
+    private(set) var settledLineDigest = 0
     private(set) var region: MKCoordinateRegion?
     /// The longest frame at which a train in sight moves no more than half a point each frame.
     private(set) var frame = Duration.seconds(1)
@@ -83,26 +85,62 @@ final class TrainsModel {
     func run(engine: MotionEngine, revision: Int, time: any TimeSource, pace: Pace) async {
         let clock = ContinuousClock()
         var next = clock.now
+        var lastSettled: ContinuousClock.Instant?
         repeat {
-            update(engine: engine, revision: revision, at: time.now)
+            let tick = clock.now
+            if update(engine: engine, revision: revision, at: time.now, tick: tick, lastSettled: lastSettled) {
+                lastSettled = tick
+            }
             guard let interval = pace.interval else { return }
             next = max(next.advanced(by: interval), clock.now)
             try? await clock.sleep(until: next)
         } while !Task.isCancelled
     }
 
-    private func update(engine: MotionEngine, revision: Int, at date: Date) {
+    /// Updates moving markers, settled trains, clock, standing stations, and sight immediately
+    /// without restarting the async update loop, keeping interactive scrubber drags smooth.
+    func snap(engine: MotionEngine, revision: Int, at date: Date) {
         moving = engine.trains(at: date)
         findChosen()
-        // A new timetable settles at once, so no old trip number outlives it.
-        if revision != self.revision || (now.map({ abs(date.timeIntervalSince($0)) >= 0.9 }) ?? true) {
-            self.revision = revision
-            settled = moving
-            now = date
-            let latestStanding = Set(moving.compactMap { engine.standingStation(of: $0) })
-            if latestStanding != standingStations { standingStations = latestStanding }
-            lookForTrains()
+        settle(engine: engine, revision: revision, at: date)
+    }
+
+    @discardableResult
+    private func update(
+        engine: MotionEngine,
+        revision: Int,
+        at date: Date,
+        tick: ContinuousClock.Instant,
+        lastSettled: ContinuousClock.Instant?
+    ) -> Bool {
+        moving = engine.trains(at: date)
+        findChosen()
+        // A fresh run or new timetable settles at once; fast playback caps settled updates at 4 Hz
+        // while live 1× keeps settling every ~0.9 simulated seconds.
+        let isFirst = lastSettled == nil
+        let realElapsed = lastSettled.map { tick - $0 >= .milliseconds(250) } ?? true
+        let simElapsed = now.map { abs(date.timeIntervalSince($0)) >= 0.9 } ?? true
+        if isFirst || revision != self.revision || (realElapsed && simElapsed) {
+            settle(engine: engine, revision: revision, at: date)
+            return true
         }
+        return false
+    }
+
+    private func settle(engine: MotionEngine, revision: Int, at date: Date) {
+        self.revision = revision
+        settled = moving
+        now = date
+        var hasher = Hasher()
+        for train in moving where engine.timetable.trips.indices.contains(train.trip) {
+            hasher.combine(engine.timetable.trips[train.trip].line)
+        }
+        hasher.combine(moving.count)
+        let digest = hasher.finalize()
+        if digest != settledLineDigest { settledLineDigest = digest }
+        let latestStanding = Set(moving.compactMap { engine.standingStation(of: $0) })
+        if latestStanding != standingStations { standingStations = latestStanding }
+        lookForTrains()
     }
 
     private func lookForTrains() {

@@ -26,6 +26,21 @@ struct MapScreen {
         return name
     }
 
+    /// Taps the top line row in the map panel to open its detail page, and returns the line's name.
+    @discardableResult
+    func openTopLine(file: StaticString = #filePath, line: UInt = #line) -> String {
+        let row = journey.wait(for: journey.element(A11yID.Map.lineName), "the top line", on: "Map", file: file, line: line)
+        let label = row.label
+        let name =
+            if let comma = label.range(of: ", ", options: .backwards) {
+                String(label[..<comma.lowerBound])
+            } else {
+                label
+            }
+        row.tap()
+        return name
+    }
+
     func showStarred(file: StaticString = #filePath, line: UInt = #line) {
         let filter = journey.wait(for: journey.element(A11yID.Map.filter), "the line filter", on: "Map", file: file, line: line)
         journey.wait(for: filter.buttons["Starred"], "the Starred segment", on: "Map", file: file, line: line).tap()
@@ -120,19 +135,23 @@ struct MapScreen {
     }
 
     /// The trains above the panel that a tap opens: moving, so the tap opens the train and
-    /// not its station, and clear of every station marker, and of every standing train, which
-    /// covers its station's ring. Read from one snapshot (1 IPC).
+    /// not its station, and clear of every station marker, every standing train, and every floating
+    /// map HUD control. Read from one snapshot (1 IPC).
     private func movingTrainsAboveThePanel(file: StaticString, line: UInt) -> [TrainMark] {
         journey.wait(for: journey.element(A11yID.Map.train), "a train", on: "Map", file: file, line: line)
         let sight = mapInSight(file: file, line: line)
-        let nodes = journey.snapshotElements(identifiers: [A11yID.Map.train, A11yID.Map.station])
-        let stations = nodes.filter { $0.identifier == A11yID.Map.station || Self.standsAt(node: $0) != nil }.map(\.frame)
+        let nodes = journey.snapshotElements(identifiers: [
+            A11yID.Map.train, A11yID.Map.station, A11yID.Map.statusPill,
+            A11yID.Map.locate, A11yID.Map.perspective, A11yID.Map.fitNetwork,
+            A11yID.Map.displayOptions, A11yID.About.open,
+        ])
+        let blocked = nodes.filter { $0.identifier != A11yID.Map.train || Self.standsAt(node: $0) != nil }.map(\.frame)
         return nodes.compactMap { node -> TrainMark? in
             guard node.identifier == A11yID.Map.train,
                 !node.frame.isEmpty,
                 sight.contains(centre(of: node.frame)),
                 Self.standsAt(node: node) == nil,
-                stations.allSatisfy({ !$0.intersects(node.frame) })
+                blocked.allSatisfy({ !$0.intersects(node.frame) })
             else { return nil }
             return TrainMark(label: node.label, frame: node.frame)
         }
@@ -218,6 +237,32 @@ struct MapScreen {
             "Map (search): \(query) finds \(results.allElementsBoundByIndex.map(\.label)), not \(expected)",
             file: file, line: line)
         results.firstMatch.tap()
+    }
+
+    /// Types into the unified search field, verifies both a matching station and a matching line
+    /// appear, and opens the matching line's detail page.
+    func searchLine(
+        _ query: String, expectingStation station: String, andLinePrefix linePrefix: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let field = journey.wait(for: journey.element(A11yID.Map.search), "the search field", on: "Map", file: file, line: line)
+        field.tap()
+        field.typeText(query)
+        let stations = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.searchResult)
+        let lines = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.lineSearchResult)
+        let settled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                stations.allElementsBoundByIndex.contains { $0.label == station }
+                    && lines.allElementsBoundByIndex.contains { $0.label.hasPrefix(linePrefix) }
+            }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [settled], timeout: 5), .completed,
+            "Map (search): \(query) found stations \(stations.allElementsBoundByIndex.map(\.label)) "
+                + "and lines \(lines.allElementsBoundByIndex.map(\.label)), expected \(station) and \(linePrefix)…",
+            file: file, line: line)
+        let target = lines.allElementsBoundByIndex.first { $0.label.hasPrefix(linePrefix) }
+        XCTAssertNotNil(target, "Map (search): no line result starting with \(linePrefix)", file: file, line: line)
+        target?.tap()
     }
 
     /// The glass column that holds the panel beside the map on a wide screen, such as the open
@@ -380,7 +425,8 @@ struct MapScreen {
         // Beside a column the buttons at the top right stand where the spots are.
         let markers = journey.snapshotElements(identifiers: [
             A11yID.Map.train, A11yID.Map.station, A11yID.Map.perspective, A11yID.Map.fitNetwork,
-            A11yID.Map.locate, A11yID.About.open,
+            A11yID.Map.locate, A11yID.Map.statusPill, A11yID.Map.scrubberPlay, A11yID.Map.scrubberTimeline,
+            A11yID.Map.scrubberNow, A11yID.Map.displayOptions, A11yID.About.open,
         ]).map { $0.frame.insetBy(dx: -30, dy: -30) }
         let size = journey.window.frame.size
         let spots = stride(from: 0.15, through: 0.6, by: 0.05).flatMap { x in
@@ -398,6 +444,7 @@ struct MapScreen {
         expectLines(file: file, line: line)
         XCTAssertFalse(journey.element(A11yID.Train.title).exists, "Map: the train page is still open", file: file, line: line)
         XCTAssertFalse(journey.element(A11yID.Board.title).exists, "Map: the station board is still open", file: file, line: line)
+        XCTAssertFalse(journey.element(A11yID.LineDetail.title).exists, "Map: the line detail page is still open", file: file, line: line)
     }
 
     func expectLines(file: StaticString = #filePath, line: UInt = #line) {
@@ -408,8 +455,11 @@ struct MapScreen {
         journey.wait(for: journey.element(A11yID.Map.station), "a station", on: "Map", file: file, line: line)
         let sight = mapInSight(file: file, line: line)
         let stations = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.station).allElementsBoundByIndex
-        let trains = journey.app.descendants(matching: .any).matching(identifier: A11yID.Map.train).allElementsBoundByIndex.map(\.frame)
-        let clear = { (station: XCUIElement) in trains.allSatisfy { !$0.intersects(station.frame) } }
+        let blocked = journey.snapshotElements(identifiers: [
+            A11yID.Map.train, A11yID.Map.statusPill, A11yID.Map.locate,
+            A11yID.Map.perspective, A11yID.Map.fitNetwork, A11yID.Map.displayOptions, A11yID.About.open,
+        ]).map(\.frame)
+        let clear = { (station: XCUIElement) in blocked.allSatisfy { !$0.intersects(station.frame) } }
         guard let station = stations.first(where: { $0.isHittable && sight.contains(centre(of: $0.frame)) && clear($0) }) else {
             XCTFail("Map: no station shows above the panel", file: file, line: line)
             return ""
@@ -509,11 +559,113 @@ struct MapScreen {
         journey.wait(for: journey.element(A11yID.Map.fitNetwork), "the fit Lithuania button", on: "Map", file: file, line: line).tap()
     }
 
+    func expectStatusPill(time expectedTime: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let pill = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
+        if let expectedTime {
+            let matched = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in pill.label.contains(expectedTime) }, object: nil)
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [matched], timeout: 5), .completed,
+                "Map: the status pill reads \(pill.label), expected time \(expectedTime)", file: file, line: line)
+        }
+        XCTAssertTrue(
+            pill.label.localizedCaseInsensitiveContains("train"),
+            "Map: the status pill reads \(pill.label), expected a train count", file: file, line: line)
+    }
+
+    func expectStatusPillTime(not excludedTime: String, file: StaticString = #filePath, line: UInt = #line) {
+        let pill = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in !pill.label.contains(excludedTime) }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [changed], timeout: 5), .completed,
+            "Map: the status pill stayed at \(pill.label), expected time other than \(excludedTime)", file: file, line: line)
+    }
+
+    func expectScrubberCollapsed(file: StaticString = #filePath, line: UInt = #line) {
+        _ = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
+        XCTAssertFalse(
+            journey.element(A11yID.Map.scrubberTimeline).exists,
+            "Map: the timetable scrubber should start collapsed", file: file, line: line)
+    }
+
+    func toggleScrubber(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line).tap()
+    }
+
+    func expectScrubberExpanded(file: StaticString = #filePath, line: UInt = #line) {
+        _ = journey.wait(for: journey.element(A11yID.Map.scrubberPlay), "the scrubber play button", on: "Map", file: file, line: line)
+        _ = journey.wait(for: journey.element(A11yID.Map.scrubberTimeline), "the scrubber timeline", on: "Map", file: file, line: line)
+        _ = journey.wait(for: journey.element(A11yID.Map.scrubberNow), "the scrubber Now button", on: "Map", file: file, line: line)
+    }
+
+    func scrubTimeline(toFraction fraction: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
+        let timeline = journey.wait(
+            for: journey.element(A11yID.Map.scrubberTimeline), "the scrubber timeline", on: "Map", file: file, line: line)
+        let start = timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let target = timeline.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: target)
+    }
+
+    func statusPillLabel(file: StaticString = #filePath, line: UInt = #line) -> String {
+        journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line).label
+    }
+
+    func expectStatusPillLabel(changesFrom previous: String, timeout: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line)
+    {
+        let pill = journey.wait(for: journey.element(A11yID.Map.statusPill), "the map status pill", on: "Map", file: file, line: line)
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in pill.label != previous }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [changed], timeout: timeout), .completed,
+            "Map: the status pill stayed at \(pill.label), expected playback to advance past \(previous)",
+            file: file, line: line)
+    }
+
+    func toggleScrubberPlay(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.scrubberPlay), "the scrubber play button", on: "Map", file: file, line: line).tap()
+    }
+
+    func tapScrubberNow(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.scrubberNow), "the scrubber Now button", on: "Map", file: file, line: line).tap()
+    }
+
+    func openDisplayOptions(file: StaticString = #filePath, line: UInt = #line) {
+        journey.wait(for: journey.element(A11yID.Map.displayOptions), "the Display options button", on: "Map", file: file, line: line)
+            .tap()
+        journey.wait(
+            for: journey.element(A11yID.Map.appearancePicker), "the map appearance picker", on: "Display options", file: file, line: line)
+    }
+
+    func selectAppearance(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let picker = journey.wait(
+            for: journey.element(A11yID.Map.appearancePicker), "the map appearance picker", on: "Display options", file: file, line: line)
+        let segment = journey.wait(
+            for: picker.buttons[name], "the \(name) appearance segment", on: "Display options", file: file, line: line)
+        segment.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: segment)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [selected], timeout: 3), .completed,
+            "Display options: \(name) did not become selected", file: file, line: line)
+    }
+
+    func dismissDisplayOptions(file: StaticString = #filePath, line: UInt = #line) {
+        let picker = journey.element(A11yID.Map.appearancePicker)
+        let window = journey.window.frame
+        let dismissPoint = CGPoint(x: 24, y: min(window.height - 60, picker.frame.maxY + 140))
+        journey.spot(dismissPoint).tap()
+        XCTAssertTrue(
+            picker.waitForNonExistence(timeout: 5), "Display options: the popover stayed open after tapping outside",
+            file: file, line: line)
+    }
+
     func expectControlsClearOfColumn(columnMinX: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
         for (id, name) in [
+            (A11yID.Map.statusPill, "the map status pill"),
             (A11yID.Map.perspective, "the 3D/2D button"),
             (A11yID.Map.fitNetwork, "the fit Lithuania button"),
             (A11yID.Map.locate, "the Locate button"),
+            (A11yID.Map.displayOptions, "the Display options button"),
             (A11yID.About.open, "the About button"),
         ] {
             let button = journey.wait(for: journey.element(id), name, on: "Map", file: file, line: line)

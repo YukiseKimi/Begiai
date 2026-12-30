@@ -61,4 +61,54 @@ struct TrainTimelineTests {
         #expect(parts == DateComponents(day: 17, hour: 8, minute: 10))
         #expect((timeline.origin, timeline.destination) == ("S0", "S3"))
     }
+
+    @Test func aFutureTripTimelineListsAllStopsWithTheFirstStopNext() throws {
+        let id = TrainState.ID(trip: 0, day: ThreeStops.day)
+        let early = ThreeStops.day.timetableZero.addingTimeInterval(6 * 3600)
+        let timeline = try #require(engine.timeline(for: id, at: early))
+
+        #expect((timeline.origin, timeline.destination) == ("S0", "S3"))
+        #expect(timeline.stops.count == 4)
+        #expect(timeline.stops.map(\.passed) == [false, false, false, false])
+        #expect(timeline.standingAt == nil)
+        #expect(timeline.nextStop == 0)
+        #expect(timeline.progressToNext == 0)
+        #expect(engine.runningTrain(id, at: early) == nil)
+        let first = Vilnius.calendar.dateComponents([.day, .hour, .minute], from: timeline.firstDeparture)
+        #expect(first == DateComponents(day: 17, hour: 8, minute: 0))
+        let last = Vilnius.calendar.dateComponents([.day, .hour, .minute], from: timeline.stops[3].arrival)
+        #expect(last == DateComponents(day: 17, hour: 8, minute: 40))
+    }
+
+    @Test func aTomorrowsFutureTripUsesTomorrowsServiceDateTimes() throws {
+        let tomorrow = ThreeStops.day.adding(days: 1)
+        let id = TrainState.ID(trip: 0, day: tomorrow)
+        let lateToday = ThreeStops.day.timetableZero.addingTimeInterval(23 * 3600)
+        let timeline = try #require(engine.timeline(for: id, at: lateToday))
+
+        #expect(timeline.standingAt == nil)
+        #expect(timeline.nextStop == 0)
+        let parts = Vilnius.calendar.dateComponents([.day, .hour, .minute], from: timeline.stops[0].departure)
+        #expect(parts == DateComponents(day: 18, hour: 8, minute: 0))
+    }
+
+    @Test func aRunningTripTimelineByIDMatchesTheRunningTrainsTimeline() throws {
+        let id = TrainState.ID(trip: 0, day: ThreeStops.day)
+        let midTrip = ThreeStops.day.timetableZero.addingTimeInterval(8 * 3600 + 5 * 60)
+        let running = try #require(engine.runningTrain(id, at: midTrip))
+        let byID = try #require(engine.timeline(for: id, at: midTrip))
+
+        #expect(byID == engine.timeline(of: running))
+    }
+
+    @Test func anArrivedOrOutOfBoundsTripHasNoTimeline() {
+        let arrived = ThreeStops.day.timetableZero.addingTimeInterval(9 * 3600)
+        let validID = TrainState.ID(trip: 0, day: ThreeStops.day)
+        #expect(engine.timeline(for: validID, at: arrived) == nil)
+        #expect(engine.runningTrain(validID, at: arrived) == nil)
+
+        let early = ThreeStops.day.timetableZero.addingTimeInterval(7 * 3600)
+        #expect(engine.timeline(for: TrainState.ID(trip: -1, day: ThreeStops.day), at: early) == nil)
+        #expect(engine.timeline(for: TrainState.ID(trip: 99, day: ThreeStops.day), at: early) == nil)
+    }
 }

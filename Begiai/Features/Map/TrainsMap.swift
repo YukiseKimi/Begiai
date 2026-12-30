@@ -35,6 +35,7 @@ final class MapCanvasState {
     /// The side each label had on the last frame. Not observed: the map writes it as it draws.
     @ObservationIgnored var labelMemory = LabelMemory()
     fileprivate var visibleStations: [VisibleStation] = []
+    fileprivate var visibleStationLabels: [VisibleStationLabel] = []
 
     func setPitch(_ pitch: Double) {
         cameraPitch = pitch
@@ -54,6 +55,19 @@ final class MapCanvasState {
 private struct VisibleStation: Identifiable, Equatable {
     let index: Int
     let station: Station
+    let interchange: Bool
+
+    var id: Int { index }
+}
+
+private struct VisibleStationLabel: Identifiable, Equatable {
+    let index: Int
+    let name: String
+    let coordinate: Coordinate
+    let prominent: Bool
+    let size: CGSize
+    let dotRadius: CGFloat
+    let anchor: UnitPoint
 
     var id: Int { index }
 }
@@ -61,21 +75,44 @@ private struct VisibleStation: Identifiable, Equatable {
 private struct StationRegionKey: Equatable {
     let revision: Int
     let cityZoom: Bool
-    let selection: PageSelection?
+    let selectedStation: Int?
     let centerLat: Double
     let centerLon: Double
     let spanLat: Double
     let spanLon: Double
+    let heading: Double
+    let is3D: Bool
+    let mapSize: CGSize
+    let dynamicTypeSize: DynamicTypeSize
+}
 
-    init(revision: Int, cityZoom: Bool, selection: PageSelection?, region: MKCoordinateRegion?) {
-        self.revision = revision
-        self.cityZoom = cityZoom
-        self.selection = selection
+extension StationRegionKey {
+    init(
+        revision: Int,
+        cityZoom: Bool,
+        selection: PageSelection?,
+        region: MKCoordinateRegion?,
+        heading: Double,
+        is3D: Bool,
+        mapSize: CGSize,
+        dynamicTypeSize: DynamicTypeSize
+    ) {
+        let selectedStation: Int? =
+            if case .station(let station) = selection { station } else { nil }
         let active = region ?? .lithuania
-        centerLat = active.center.latitude
-        centerLon = active.center.longitude
-        spanLat = active.span.latitudeDelta
-        spanLon = active.span.longitudeDelta
+        self.init(
+            revision: revision,
+            cityZoom: cityZoom,
+            selectedStation: selectedStation,
+            centerLat: active.center.latitude,
+            centerLon: active.center.longitude,
+            spanLat: active.span.latitudeDelta,
+            spanLon: active.span.longitudeDelta,
+            heading: heading,
+            is3D: is3D,
+            mapSize: mapSize,
+            dynamicTypeSize: dynamicTypeSize
+        )
     }
 }
 
@@ -84,8 +121,11 @@ private struct StationRegionKey: Equatable {
 struct TrainsMap: View {
     let store: TimetableStore
     let trains: TrainsModel
+    let previewClock: PreviewClock
     let canvas: MapCanvasState
     @Binding var position: MapCameraPosition
+    /// Router emitting one-shot camera framing requests from panel actions; direct map taps bypass it.
+    let panelRouter: MapPanelRouter
     @Binding var selection: PageSelection?
     /// The train the map keeps in its middle, nil while the map is free. Only the chosen train
     /// can be followed: choosing another, or none, lets it go.
@@ -94,6 +134,8 @@ struct TrainsMap: View {
     var keepsZoomFor: TrainState.ID?
     @Binding var panelHeight: PanelHeight
     @Binding var locationNote: LocationNote?
+    /// Height above the bottom safe area occupied by the bottom sheet on compact iPhone; zero beside a column.
+    var panelClearance: CGFloat = 0
     /// What the map keeps clear for the panel, from the screen's edges: the bottom for the
     /// panel on an iPhone, the trailing side for the column on a wide screen. The camera, Follow
     /// and Locate keep the chosen train in the rest.
@@ -103,6 +145,8 @@ struct TrainsMap: View {
     @Environment(\.markerStyle) private var markerStyle
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let open = MapOpener(selection: $selection, panelHeight: $panelHeight)
@@ -130,9 +174,7 @@ struct TrainsMap: View {
                 .standard(
                     elevation: canvas.is3D ? .realistic : .flat, emphasis: .muted, pointsOfInterest: .excludingAll)
             )
-            .mapControls {
-                MapScaleView()
-            }
+            .mapControls {}
             .accessibilityIdentifier(A11yID.Map.page)
             .onMapCameraChange { context in
                 trains.look(at: context.region, distance: context.camera.distance)
@@ -147,6 +189,21 @@ struct TrainsMap: View {
             } action: { size in
                 if canvas.mapSize != size { canvas.mapSize = size }
                 measureScale(with: proxy)
+            }
+            .onChange(
+                of: StationRegionKey(
+                    revision: store.revision,
+                    cityZoom: trains.cityZoom,
+                    selection: selection,
+                    region: trains.region,
+                    heading: canvas.cameraHeading,
+                    is3D: canvas.is3D,
+                    mapSize: canvas.mapSize,
+                    dynamicTypeSize: dynamicTypeSize
+                ),
+                initial: true
+            ) {
+                updateVisibleStations(with: proxy)
             }
         }
         .followedCamera(
@@ -164,12 +221,6 @@ struct TrainsMap: View {
         }
         .onChange(of: markerStyle.highContrast) { buildStaticTracks() }
         .onChange(of: canvas.metresPerPoint) { buildSharedStripes() }
-        .onChange(
-            of: StationRegionKey(revision: store.revision, cityZoom: trains.cityZoom, selection: selection, region: trains.region),
-            initial: true
-        ) {
-            updateVisibleStations()
-        }
         .onChange(of: selection, initial: true) { _, selection in
             updateActiveLines()
             guard case .train(let id) = selection else { return trains.choose(nil) }
@@ -178,11 +229,27 @@ struct TrainsMap: View {
         .onChange(of: selection) { _, selection in
             if let following, selection != .train(following) { self.following = nil }
         }
+        .onChange(of: panelRouter.cameraFocus) { _, request in
+            applyCameraFocus(request)
+        }
         .onChange(of: position.positionedByUser) { _, byUser in
             if byUser { following = nil }
         }
         .safeAreaPadding(insets)
         .ignoresSafeArea()
+        .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 8) {
+                MapStatusPill(trains: trains, revision: store.revision, previewClock: previewClock)
+                MapScaleView(scope: mapScope)
+                    .allowsHitTesting(false)
+            }
+            .padding()
+        }
+        .overlay(alignment: .bottom) {
+            TimetableScrubberOverlay(store: store, trains: trains, previewClock: previewClock)
+                .padding(.bottom, panelClearance + 8)
+                .padding(.trailing, max(0, insets.trailing - canvas.safeTrailing))
+        }
         .overlay(alignment: .topTrailing) {
             MapControlsStack(
                 timetable: store.timetable, canvas: canvas, position: $position, locationNote: $locationNote,
@@ -219,15 +286,49 @@ struct TrainsMap: View {
     /// Updates the cached focused line set whenever selection or timetable revision changes.
     private func updateActiveLines() {
         guard let selection, let timetable = store.timetable else {
-            canvas.activeLines = nil
+            if canvas.activeLines != nil { canvas.activeLines = nil }
             return
         }
         let lines: Set<Int> =
             switch selection {
-            case .train(let id): MapFocus.activeLines(forTrainTrip: id.trip, in: timetable)
-            case .station(let station): MapFocus.activeLines(forStation: station, in: timetable)
+            case .train(let id):
+                MapFocus.activeLines(forTrainTrip: id.trip, in: timetable)
+            case .station(let station):
+                if let engine = store.engine, engine.linesByStation.indices.contains(station) {
+                    Set(engine.linesByStation[station])
+                } else {
+                    MapFocus.activeLines(forStation: station, in: timetable)
+                }
+            case .line(let line):
+                MapFocus.activeLines(forLine: line, in: timetable)
             }
-        canvas.activeLines = lines.isEmpty ? nil : lines
+        let next = lines.isEmpty ? nil : lines
+        if canvas.activeLines != next { canvas.activeLines = next }
+    }
+
+    /// Frames a selected line corridor or centres a station chosen from panel lists/search.
+    private func applyCameraFocus(_ request: CameraFocusRequest?) {
+        guard let request, let timetable = store.timetable else { return }
+        switch request.target {
+        case .line(let line):
+            guard let box = MapBounds.box(forLine: line, in: timetable) else { return }
+            following = nil
+            canvas.setPitch(MapPerspective.flatPitch)
+            withAnimation(reduceMotion ? nil : .default) {
+                position = .region(MKCoordinateRegion(box))
+            }
+        case .station(let station):
+            guard timetable.stations.indices.contains(station) else { return }
+            following = nil
+            let camera = MapCamera(
+                centerCoordinate: timetable.stations[station].coordinate.location,
+                distance: min(canvas.cameraDistance, MapBounds.stationCameraDistance),
+                heading: canvas.cameraHeading,
+                pitch: canvas.cameraPitch)
+            withAnimation(reduceMotion ? nil : .default) {
+                position = .camera(camera)
+            }
+        }
     }
 
     private var casingColor: Color {
@@ -277,25 +378,131 @@ struct TrainsMap: View {
     }
 
     /// At city zoom, the stations in sight and a margin around them; else the big stations.
-    /// Cached on `canvas` so `TrainsLayer` reuses the exact list without scanning stations per frame.
-    private func updateVisibleStations() {
+    /// Also computes the non-overlapping station labels once per camera settle (never at 30 FPS)
+    /// so `StationsLayer` and `TrainsLayer` reuse the cached lists without work in `body`.
+    private func updateVisibleStations(with proxy: MapProxy) {
         guard let timetable = store.timetable else {
-            canvas.visibleStations = []
+            if !canvas.visibleStations.isEmpty { canvas.visibleStations = [] }
+            if !canvas.visibleStationLabels.isEmpty { canvas.visibleStationLabels = [] }
             return
         }
         let region = trains.region ?? .lithuania
         let cityZoom = trains.cityZoom
-        canvas.visibleStations = timetable.stations.indices.compactMap { station in
+        let interchanges = store.interchangeStations
+        let bigStations = store.bigStations
+        let selectedStation: Int? =
+            if case .station(let station) = selection { station } else { nil }
+
+        let visible: [VisibleStation] = timetable.stations.indices.compactMap { station in
             let include: Bool =
-                if selection == .station(station) {
+                if selectedStation == station {
                     true
                 } else if cityZoom {
                     region.holds(timetable.stations[station].coordinate)
                 } else {
-                    store.bigStations.contains(station)
+                    bigStations.contains(station)
                 }
-            return include ? VisibleStation(index: station, station: timetable.stations[station]) : nil
+            return include
+                ? VisibleStation(
+                    index: station,
+                    station: timetable.stations[station],
+                    interchange: interchanges.contains(station)
+                )
+                : nil
         }
+        if canvas.visibleStations != visible { canvas.visibleStations = visible }
+
+        let projected = projectStations(visible, in: region, with: proxy)
+        let sight = CGRect(origin: .zero, size: canvas.mapSize).insetBy(dx: -120, dy: -120)
+        let callsPerStation = store.engine?.callsPerStation
+
+        struct PreparedLabel {
+            let index: Int
+            let name: String
+            let coordinate: Coordinate
+            let prominent: Bool
+            let size: CGSize
+            let dotRadius: CGFloat
+            let obstacleCentre: CGPoint
+            let priority: Int
+        }
+
+        var prepared: [PreparedLabel] = []
+        prepared.reserveCapacity(visible.count)
+        for item in visible {
+            guard let centre = projected[item.index], sight.contains(centre) else { continue }
+            let isSelected = selectedStation == item.index
+            let isBig = bigStations.contains(item.index)
+            let prominent = isSelected || isBig || item.interchange
+            let size = StationMapLabel.measuredSize(
+                for: item.station.name,
+                prominent: prominent,
+                dynamicTypeSize: dynamicTypeSize
+            )
+            let dotRadius = StationMapRules.dotRadius(interchange: item.interchange, chosen: isSelected)
+            let obstacle = StationMapRules.labelObstacle(centre: centre, textSize: size, dotRadius: dotRadius)
+            var traits: StationMapRules.StationTraits = []
+            if isSelected { traits.insert(.selected) }
+            if isBig { traits.insert(.bigStation) }
+            if item.interchange { traits.insert(.interchange) }
+            let calls = callsPerStation.flatMap { $0.indices.contains(item.index) ? $0[item.index] : nil } ?? 0
+            let priority = StationMapRules.labelPriority(traits: traits, tripCalls: calls)
+            prepared.append(
+                PreparedLabel(
+                    index: item.index,
+                    name: item.station.name,
+                    coordinate: item.station.coordinate,
+                    prominent: prominent,
+                    size: size,
+                    dotRadius: dotRadius,
+                    obstacleCentre: CGPoint(x: obstacle.midX, y: obstacle.midY),
+                    priority: priority
+                ))
+        }
+
+        let candidates = prepared.map {
+            (index: $0.index, centre: $0.obstacleCentre, size: $0.size, priority: $0.priority)
+        }
+        let allowed = StationMapRules.selectVisibleLabelIndices(candidates: candidates, padding: 6)
+        let nextLabels: [VisibleStationLabel] = prepared.compactMap { item in
+            guard allowed.contains(item.index) else { return nil }
+            let anchor = StationMapRules.labelAnchor(textSize: item.size, dotRadius: item.dotRadius)
+            return VisibleStationLabel(
+                index: item.index,
+                name: item.name,
+                coordinate: item.coordinate,
+                prominent: item.prominent,
+                size: item.size,
+                dotRadius: item.dotRadius,
+                anchor: UnitPoint(x: anchor.x, y: anchor.y)
+            )
+        }
+        if canvas.visibleStationLabels != nextLabels { canvas.visibleStationLabels = nextLabels }
+    }
+
+    private func projectStations(
+        _ stations: [VisibleStation],
+        in region: MKCoordinateRegion,
+        with proxy: MapProxy
+    ) -> [Int: CGPoint] {
+        var points: [Int: CGPoint] = Dictionary(minimumCapacity: stations.count)
+        for item in stations {
+            if let point = proxy.convert(item.station.coordinate.location, to: .local) {
+                points[item.index] = point
+            }
+        }
+        guard points.isEmpty, region.span.latitudeDelta > 0, region.span.longitudeDelta > 0 else {
+            return points
+        }
+        // Fallback when MapKit's proxy has not yet laid out its projection on the first frame.
+        let width = canvas.mapSize.width
+        let height = canvas.mapSize.height
+        for item in stations {
+            let dx = (item.station.coordinate.longitude - region.center.longitude) / region.span.longitudeDelta
+            let dy = (region.center.latitude - item.station.coordinate.latitude) / region.span.latitudeDelta
+            points[item.index] = CGPoint(x: width / 2 + dx * width, y: height / 2 + dy * height)
+        }
+        return points
     }
 }
 
@@ -379,13 +586,28 @@ private struct StationsLayer: MapContent {
         // take the taps around the train: MapKit gives a touch to the annotation whose frame
         // holds it.
         let underTrains = cityZoom ? Set<Int>() : trains.standingStations
-        ForEach(canvas.visibleStations.filter { !underTrains.contains($0.index) }) { item in
-            Annotation("", coordinate: item.station.coordinate.location, anchor: .center) {
-                StationMarker(
-                    name: item.station.name, station: item.index, chosen: selection == .station(item.index),
-                    compact: !cityZoom, open: open)
+        // Sibling label annotations anchor cleanly below each station dot so dots stay dead-centre
+        // on the rail polyline, long names are never clipped, and hub names stay visible even when
+        // a train stands on a station at country zoom. Rendered before markers so dots win touches.
+        ForEach(canvas.visibleStationLabels) { label in
+            Annotation("", coordinate: label.coordinate.location, anchor: label.anchor) {
+                StationMapLabel(name: label.name, prominent: label.prominent, size: label.size)
+                    .onTapGesture { open(.station(label.index)) }
+                    // The station's marker already speaks its name, so hide the decorative label
+                    // after the tap gesture (matching `MapTrainLabel`).
+                    .accessibilityHidden(true)
             }
             .annotationTitles(.hidden)
+        }
+        ForEach(canvas.visibleStations) { item in
+            if !underTrains.contains(item.index) {
+                Annotation("", coordinate: item.station.coordinate.location, anchor: .center) {
+                    StationMarker(
+                        name: item.station.name, station: item.index, chosen: selection == .station(item.index),
+                        interchange: item.interchange, compact: !cityZoom, open: open)
+                }
+                .annotationTitles(.hidden)
+            }
         }
     }
 }
@@ -475,8 +697,15 @@ private struct TrainsLayer: MapContent {
         let trainFrames = markers.compactMap { marker in
             point(marker.coordinate).map { square($0, TrainCapsule.size * scale * (marker.id == chosen ? 1.3 : 1)) }
         }
+        let stationLabelFrames = canvas.visibleStationLabels.compactMap { label in
+            point(label.coordinate).map { centre in
+                StationMapRules.labelObstacle(centre: centre, textSize: label.size, dotRadius: label.dotRadius)
+            }
+        }
         var obstacles =
-            trainFrames + canvas.visibleStations.compactMap { point($0.station.coordinate) }.map { square($0, StationMarker.cityTapSize) }
+            trainFrames
+            + canvas.visibleStations.compactMap { point($0.station.coordinate) }.map { square($0, StationMarker.cityTapSize) }
+            + stationLabelFrames
         // The “Vievis” chip over a chosen train that stands at a station: its annotation hangs
         // above the station, about 120 points wide.
         if let chosen = markers.first(where: { $0.id == chosen }), let station = chosen.look.standingAt,

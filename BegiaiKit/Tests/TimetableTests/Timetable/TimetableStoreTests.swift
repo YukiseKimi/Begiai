@@ -14,6 +14,7 @@ struct TimetableStoreTests {
         #expect(store.state == .ready)
         #expect(store.timetable?.trips.count == 1)
         #expect(store.tracks.map(\.lines) == [[0]])
+        #expect(store.interchangeStations.isEmpty)
     }
 
     @Test func aBrokenTimetableFailsInsteadOfShowingAnEmptyMap() async throws {
@@ -64,6 +65,7 @@ struct TimetableStorePendingTests {
         #expect(!store.tracks.isEmpty)
         #expect(store.diagrams.count == store.timetable?.lines.count)
         #expect(store.lineColours.count == store.timetable?.lines.count)
+        #expect(store.interchangeStations == [1, 2])
         #expect(store.state == .ready)
     }
 

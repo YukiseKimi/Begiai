@@ -36,6 +36,39 @@ extension MotionEngine {
         standingStop(of: train).map { timetable.trips[train.trip].stops[$0].station }
     }
 
+    /// The timeline of a trip on a service day at `date`, whether the train is running now or
+    /// has not departed yet. Nil when the trip index is out of bounds, has fewer than two stops,
+    /// or has already arrived.
+    public func timeline(for id: TrainState.ID, at date: Date) -> TrainTimeline? {
+        guard timetable.trips.indices.contains(id.trip) else { return nil }
+        let trip = timetable.trips[id.trip]
+        guard trip.stops.count >= 2 else { return nil }
+        let zero = day(id.day).zero
+        let seconds = date.timeIntervalSince(zero)
+        let schedule = schedule(of: id.trip)
+        guard seconds < schedule.arrivals[trip.stops.count - 1] else { return nil }
+        if seconds < schedule.departures[0] {
+            let stops = trip.stops.enumerated().map { index, stop in
+                TrainTimeline.Stop(
+                    id: index,
+                    station: timetable.stations[stop.station].name,
+                    stationIndex: stop.station,
+                    arrival: zero.addingTimeInterval(schedule.arrivals[index]),
+                    departure: zero.addingTimeInterval(schedule.departures[index]),
+                    passed: false)
+            }
+            return TrainTimeline(
+                origin: stops.first?.station ?? "",
+                destination: stops.last?.station ?? "",
+                firstDeparture: stops.first?.departure ?? zero,
+                stops: stops,
+                nextStop: 0,
+                standingAt: nil,
+                progressToNext: 0)
+        }
+        return state(of: RunningTrip(trip: id.trip, day: id.day, seconds: seconds)).map(timeline(of:))
+    }
+
     public func timeline(of train: TrainState) -> TrainTimeline {
         let trip = timetable.trips[train.trip]
         let zero = day(train.day).zero

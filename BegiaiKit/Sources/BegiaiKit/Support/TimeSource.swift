@@ -42,4 +42,16 @@ public enum Vilnius {
         calendar.timeZone = timeZone
         return calendar
     }()
+
+    private static let clockStyle = Date.VerbatimFormatStyle(
+        format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+        locale: Locale(identifier: "en_US_POSIX"),
+        timeZone: timeZone,
+        calendar: calendar
+    )
+
+    /// 24-hour `HH:mm` clock text in Vilnius time, regardless of the device's time zone or 12/24h setting.
+    public static func clockText(for date: Date) -> String {
+        clockStyle.format(date)
+    }
 }

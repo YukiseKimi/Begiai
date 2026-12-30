@@ -4,6 +4,11 @@ public struct TrainState: Equatable, Sendable, Identifiable {
     public struct ID: Hashable, Sendable {
         public let trip: Int
         public let day: ServiceDate
+
+        public init(trip: Int, day: ServiceDate) {
+            self.trip = trip
+            self.day = day
+        }
     }
 
     public enum Phase: Equatable, Sendable {
@@ -36,6 +41,10 @@ public struct MotionEngine: Sendable {
     public let stationNames: [String]
     /// Station names pre-folded for diacritic-insensitive search.
     public let foldedStationNames: [String]
+    /// Line names pre-folded for diacritic-insensitive search.
+    public let foldedLineNames: [String]
+    /// Sorted unique line indices calling at each station, by station index.
+    public let linesByStation: [[Int]]
     /// First station index for each station name, for O(1) lookup of starred stations.
     public let stationIndexByName: [String: Int]
     /// How many trips call at each station, by station index: the search puts busier stations
@@ -45,7 +54,7 @@ public struct MotionEngine: Sendable {
     /// calling at that station.
     let callsByStation: [[(trip: Int, stop: Int)]]
     private let schedules: [(arrivals: [Double], departures: [Double])]
-    private let tripWindows: [(start: Double, end: Double)]
+    let tripWindows: [(start: Double, end: Double)]
     private let days = DayCache()
 
     public init(timetable: Timetable) {
@@ -53,6 +62,7 @@ public struct MotionEngine: Sendable {
         let names = timetable.stations.map(\.name)
         stationNames = names
         foldedStationNames = names.map(StationSearch.fold)
+        foldedLineNames = timetable.lines.map { StationSearch.fold($0.name) }
         var byName: [String: Int] = Dictionary(minimumCapacity: names.count)
         for (index, name) in names.enumerated() where byName[name] == nil {
             byName[name] = index
@@ -60,15 +70,22 @@ public struct MotionEngine: Sendable {
         stationIndexByName = byName
         callsPerStation = timetable.callsPerStation
         var byStation = Array(repeating: [(trip: Int, stop: Int)](), count: timetable.stations.count)
+        var lineSetsByStation = Array(repeating: Set<Int>(), count: timetable.stations.count)
         for (tripIndex, trip) in timetable.trips.enumerated() {
-            for stopIndex in trip.stops.indices.dropLast() {
+            let validLine = timetable.lines.indices.contains(trip.line)
+            for stopIndex in trip.stops.indices {
                 let station = trip.stops[stopIndex].station
-                if byStation.indices.contains(station) {
+                guard byStation.indices.contains(station) else { continue }
+                if stopIndex < trip.stops.count - 1 {
                     byStation[station].append((tripIndex, stopIndex))
+                }
+                if validLine {
+                    lineSetsByStation[station].insert(trip.line)
                 }
             }
         }
         callsByStation = byStation
+        linesByStation = lineSetsByStation.map { $0.sorted() }
         let builtSchedules = timetable.trips.map(Self.times)
         schedules = builtSchedules
         tripWindows = zip(timetable.trips, builtSchedules).map { trip, schedule in
@@ -119,6 +136,13 @@ public struct MotionEngine: Sendable {
         let zero = day(id.day).zero
         let train = state(of: RunningTrip(trip: id.trip, day: id.day, seconds: date.timeIntervalSince(zero)))
         return train?.phase == .arrived ? nil : train
+    }
+
+    /// The train with this ID while it is running on the map (between first departure and final
+    /// arrival). Nil before it departs and once it arrives.
+    public func runningTrain(_ id: TrainState.ID, at date: Date) -> TrainState? {
+        guard let train = train(id, at: date), train.phase != .boarding else { return nil }
+        return train
     }
 
     func state(of running: RunningTrip) -> TrainState? {

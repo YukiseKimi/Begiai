@@ -307,6 +307,24 @@
         }
       }
     },
+    "Board.OpenTrainHint" : {
+      "comment" : "VoiceOver hint on a departure row of a station board.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the train's stops."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atidaro traukinio sustojimus."
+          }
+        }
+      }
+    },
     "Board.StartsHere" : {
       "comment" : "On a station's departure board: this train begins its trip at this station, so seats are free.",
       "extractionState" : "manual",
@@ -447,6 +465,78 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Traukinys į stotį %1$(station)@, tarp stočių %2$(from)@ ir %3$(to)@, pagal tvarkaraštį"
+          }
+        }
+      }
+    },
+    "Display.Appearance" : {
+      "comment" : "Display settings: heading for the Auto, Light and Dark map appearance picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map appearance"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žemėlapio išvaizda"
+          }
+        }
+      }
+    },
+    "Display.AppearanceAuto" : {
+      "comment" : "Display settings: option that follows the iPhone's Light or Dark appearance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatinis"
+          }
+        }
+      }
+    },
+    "Display.AppearanceDark" : {
+      "comment" : "Display settings: option that always shows the map in dark appearance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamsus"
+          }
+        }
+      }
+    },
+    "Display.AppearanceLight" : {
+      "comment" : "Display settings: option that always shows the map in light appearance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Šviesus"
           }
         }
       }
@@ -991,6 +1081,96 @@
         }
       }
     },
+    "LineDetail.Hint" : {
+      "comment" : "VoiceOver hint on a line row that opens the line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows trains and stops on this line."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rodo šios linijos traukinius ir stotis."
+          }
+        }
+      }
+    },
+    "LineDetail.NoTrainsNow" : {
+      "comment" : "Shown in the Running now section of a line's detail page when no train currently runs on that line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trains running on this line now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Šiuo metu šioje linijoje traukinių nėra"
+          }
+        }
+      }
+    },
+    "LineDetail.Stops" : {
+      "comment" : "Section header for the ordered stops on a line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stops"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stotys"
+          }
+        }
+      }
+    },
+    "LineDetail.Train" : {
+      "comment" : "On a line's detail page: an active train's first departure time and destination.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@ → %2$(destination)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@ → %2$(destination)@"
+          }
+        }
+      }
+    },
+    "LineDetail.TrainsNow" : {
+      "comment" : "Section header for active trains running on a line's detail page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dabar važiuoja"
+          }
+        }
+      }
+    },
     "Location.Denied" : {
       "comment" : "Note at the top of the map panel after the Locate button is tapped when the app may not use the location.",
       "extractionState" : "manual",
@@ -1059,6 +1239,24 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Buvimo vietos nustatymas šiame iPhone apribotas."
+          }
+        }
+      }
+    },
+    "Map.DisplayOptions" : {
+      "comment" : "VoiceOver label of the button on the map that opens quick display options.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display options"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rodymo parinktys"
           }
         }
       }
@@ -1261,20 +1459,200 @@
         }
       }
     },
-    "Map.Search" : {
-      "comment" : "Placeholder of the search field in the map panel that finds a station by name.",
+    "Map.ScrubberHideHint" : {
+      "comment" : "VoiceOver hint on the Vilnius clock pill when the 24-hour timetable scrubber is open.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find a station"
+            "value" : "Hides the 24-hour timetable scrubber"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paslepia 24 valandų tvarkaraščio slankiklį"
+          }
+        }
+      }
+    },
+    "Map.ScrubberNow" : {
+      "comment" : "Short label of the button in the timetable scrubber that resets the map back to live time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dabar"
+          }
+        }
+      }
+    },
+    "Map.ScrubberNowLabel" : {
+      "comment" : "VoiceOver label of the Now button in the timetable scrubber.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to live time"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grįžti į dabartinį laiką"
+          }
+        }
+      }
+    },
+    "Map.ScrubberPause" : {
+      "comment" : "VoiceOver label of the pause button on the timetable scrubber while 30× playback is running.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause timetable"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pristabdyti tvarkaraštį"
+          }
+        }
+      }
+    },
+    "Map.ScrubberPlay" : {
+      "comment" : "VoiceOver label of the play button on the timetable scrubber that starts 30× playback.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play timetable at 30×"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atkurti tvarkaraštį 30× greičiu"
+          }
+        }
+      }
+    },
+    "Map.ScrubberPlayingValue" : {
+      "comment" : "VoiceOver value on the Vilnius clock pill while the timetable scrubber is playing at 30× speed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing at 30× speed"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atkuriama 30× greičiu"
+          }
+        }
+      }
+    },
+    "Map.ScrubberPreviewValue" : {
+      "comment" : "VoiceOver value on the Vilnius clock pill while previewing a scrubbed timetable time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview time"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peržiūros laikas"
+          }
+        }
+      }
+    },
+    "Map.ScrubberShowHint" : {
+      "comment" : "VoiceOver hint on the Vilnius clock pill when the 24-hour timetable scrubber is collapsed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the 24-hour timetable scrubber"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atidaro 24 valandų tvarkaraščio slankiklį"
+          }
+        }
+      }
+    },
+    "Map.ScrubberTimelineLabel" : {
+      "comment" : "VoiceOver label of the interactive 24-hour timetable histogram and playhead scrubber.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24-hour timetable"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 valandų tvarkaraštis"
+          }
+        }
+      }
+    },
+    "Map.ScrubberTimelineValue" : {
+      "comment" : "VoiceOver value of the 24-hour timetable scrubber: selected Vilnius time and active train count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@, %2$(trains)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@, %2$(trains)@"
+          }
+        }
+      }
+    },
+    "Map.Search" : {
+      "comment" : "Placeholder of the search field in the map panel that finds a station or line by name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find a station or line"
           }
         },
         "lt" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ieškoti stoties"
+            "value" : "Ieškoti stoties arba linijos"
           }
         }
       }
@@ -1298,19 +1676,109 @@
       }
     },
     "Map.SearchNone" : {
-      "comment" : "Shown in the map panel when no station's name holds the text typed in the search field.",
+      "comment" : "Shown in the map panel when neither a station nor a line matches the text typed in the search field.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No station found"
+            "value" : "No station or line found"
           }
         },
         "lt" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Stotis nerasta"
+            "value" : "Stotis ar linija nerasta"
+          }
+        }
+      }
+    },
+    "Map.SearchStations" : {
+      "comment" : "Section header for stations in unified search results when both stations and lines match.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stations"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stotys"
+          }
+        }
+      }
+    },
+    "Map.StatusSummary" : {
+      "comment" : "Large Content Viewer summary of the map status pill: Vilnius time and running train count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@ · %2$(trains)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(time)@ · %2$(trains)@"
+          }
+        }
+      }
+    },
+    "Map.StatusTrains" : {
+      "comment" : "Compact train count inside the floating clock pill on the map. count is the number of running trains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$(count)lld train"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$(count)lld trains"
+                }
+              }
+            }
+          }
+        },
+        "lt" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$(count)lld traukiniai"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$(count)lld traukinio"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$(count)lld traukinys"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$(count)lld traukinių"
+                }
+              }
+            }
           }
         }
       }
@@ -1527,6 +1995,24 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Keisti skydelio aukštį"
+          }
+        }
+      }
+    },
+    "Search.NextDeparture" : {
+      "comment" : "Accessibility value on a station search result giving its next departure clock time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %1$(time)@"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kitas: %1$(time)@"
           }
         }
       }

@@ -31,4 +31,59 @@ final class StationJourney: JourneyCase {
         }
         BoardScreen(journey: journey).expectBoard(of: station)
     }
+
+    @MainActor
+    func testTappingALineOpensItsDetailAndStopBoard() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+        let map = MapScreen(journey: journey)
+
+        let line = map.openTopLine()
+        let detail = LineDetailScreen(journey: journey)
+        detail.expectLine(line)
+
+        let stop = detail.openFirstStop()
+        let board = BoardScreen(journey: journey)
+        board.expectBoard(of: stop)
+        board.back()
+        map.expectNoPage()
+    }
+
+    @MainActor
+    func testUnifiedSearchFindsStationsAndLinesWithoutLithuanianLetters() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+        let map = MapScreen(journey: journey)
+
+        map.searchLine("siaul", expectingStation: "Šiauliai", andLinePrefix: "Šiauliai –")
+        let detail = LineDetailScreen(journey: journey)
+        detail.expectLine(containing: "Šiauliai")
+        detail.back()
+        map.expectNoPage()
+    }
+
+    @MainActor
+    func testTappingADepartureOpensItsTrainPage() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+
+        MapScreen(journey: journey).searchStation("kaisiad", expect: ["Kaišiadorys"])
+        let board = BoardScreen(journey: journey)
+        board.expectBoard(of: "Kaišiadorys")
+        let runningDestination = board.openFirstDeparture()
+        let train = TrainScreen(journey: journey)
+        train.expectTrain(to: runningDestination)
+        train.expectButton(.off)
+
+        train.back()
+        let diagram = LineDiagramScreen(journey: journey)
+        diagram.open()
+        let station = diagram.openAStation()
+        board.expectBoard(of: station)
+        let futureDestination = board.openFirstDeparture()
+        train.expectTrain(to: futureDestination)
+        XCTAssertFalse(
+            journey.element(A11yID.Train.follow).exists,
+            "Train: a future departure should not show the Follow button before it runs")
+    }
 }

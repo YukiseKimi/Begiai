@@ -25,6 +25,9 @@ struct MapTab: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var panelHeight: PanelHeight = .half
     @State private var panelTotal: CGFloat = 700
+    /// Shared `.peek` height in points, scaled with Dynamic Type so `panelClearance` and `LinePanel`
+    /// stay aligned at accessibility text sizes.
+    @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = 132
     /// What stands under the panel, such as the tab bar: the map runs under it, so the map keeps
     /// it clear too, and MapKit's Legal link shows above the panel.
     @State private var panelBase: CGFloat = 0
@@ -33,6 +36,9 @@ struct MapTab: View {
     @State private var factsScroll = false
     @State private var filter: LineFilter = .all
     @State private var position: MapCameraPosition = .region(.lithuania)
+    /// Stable router owned once by `MapTab` so panel lists and rows open pages and request camera
+    /// framing without subscribing intermediate lists or rows to selection, height, or camera changes.
+    @State private var panelRouter = MapPanelRouter()
     @State private var query = StationQuery()
     /// The search field's focus. The tab holds it and the field reads it, so the field has the
     /// keyboard only while the panel is at full height.
@@ -41,42 +47,49 @@ struct MapTab: View {
     @Query private var stars: [Star]
     @Environment(\.linePalette) private var palette
     @Environment(TrainFollower.self) private var follower
+    @Environment(PreviewClock.self) private var previewClock
 
     var body: some View {
         let chosen = chosenTrain
-        let timeline = chosen.flatMap { train in store.engine.map { $0.timeline(of: train) } }
+        let timeline = chosenTimeline(for: chosen)
         let settled = trains.settled(for: store.revision)
-        let followControl = chosen.flatMap { train in timeline.flatMap { makeFollowControl(train, timeline: $0) } }
-        let color = color(of: chosen)
+        // Lock Screen Live Activities follow real time, so hide Follow while scrubbing a preview time.
+        let followControl =
+            previewClock.isPreviewing
+            ? nil : chosen.flatMap { train in timeline.flatMap { makeFollowControl(train, timeline: $0) } }
+        let color = selectedTrainColor
         Group {
             if #available(iOS 27.1, *), sizeClass == .regular {
                 MapColumn { insets in
                     TrainsMap(
-                        store: store, trains: trains, canvas: mapCanvas, position: $position, selection: $selection,
-                        following: $following, keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight,
-                        locationNote: $locationNote, insets: insets)
+                        store: store, trains: trains, previewClock: previewClock, canvas: mapCanvas, position: $position,
+                        panelRouter: panelRouter, selection: $selection, following: $following,
+                        keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote, insets: insets)
                 } panel: {
                     if store.state == .ready, let engine = store.engine, let now = trains.now {
                         VStack(spacing: 0) {
                             MapPanelHeader(
-                                stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
+                                engine: engine, now: now, running: settled.count, timeline: timeline, color: color,
                                 selection: $selection, followControl: followControl, factsScroll: factsScroll,
                                 height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             MapPanelContent(
-                                engine: engine, now: now, settled: settled, timeline: timeline, color: color,
+                                engine: engine, diagrams: store.diagrams, now: now, settled: settled,
+                                settledLineDigest: trains.settledLineDigest, timeline: timeline, color: color,
                                 followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
-                                height: $panelHeight, filter: filter, query: query, locationNote: $locationNote, stars: stars)
+                                filter: filter, query: query, locationNote: $locationNote, stars: stars)
                         }
                     }
                 }
             } else {
                 ZStack(alignment: .bottom) {
+                    let panelClearance = store.state == .ready ? panelHeight.points(in: panelTotal, peek: peekHeight) : 0
                     TrainsMap(
-                        store: store, trains: trains, canvas: mapCanvas, position: $position, selection: $selection,
-                        following: $following, keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight,
-                        locationNote: $locationNote,
+                        store: store, trains: trains, previewClock: previewClock, canvas: mapCanvas, position: $position,
+                        panelRouter: panelRouter, selection: $selection, following: $following,
+                        keepsZoomFor: keepsZoomFor, panelHeight: $panelHeight, locationNote: $locationNote,
+                        panelClearance: panelClearance,
                         insets: EdgeInsets(
-                            top: 0, leading: 0, bottom: store.state == .ready ? panelHeight.points(in: panelTotal) + panelBase : 0,
+                            top: 0, leading: 0, bottom: panelClearance > 0 ? panelClearance + panelBase : 0,
                             trailing: 0)
                     )
                     // The map runs under the safe area, so the panel's height counts from above it.
@@ -89,16 +102,16 @@ struct MapTab: View {
                         GeometryReader { proxy in
                             // The panel's heights are shares of this height, which its drag needs
                             // as a number, so a reader gives it rather than a layout.
-                            LinePanel(height: $panelHeight, total: proxy.size.height) {
+                            LinePanel(height: $panelHeight, total: proxy.size.height, peekHeight: peekHeight) {
                                 MapPanelHeader(
-                                    stationNames: engine.stationNames, now: now, running: settled.count, timeline: timeline, color: color,
+                                    engine: engine, now: now, running: settled.count, timeline: timeline, color: color,
                                     selection: $selection, followControl: followControl, factsScroll: factsScroll,
                                     height: panelHeight, filter: $filter, query: query, searchFocused: $searchFocused, stars: stars)
                             } content: {
                                 MapPanelContent(
-                                    engine: engine, now: now, settled: settled, timeline: timeline, color: color,
+                                    engine: engine, diagrams: store.diagrams, now: now, settled: settled,
+                                    settledLineDigest: trains.settledLineDigest, timeline: timeline, color: color,
                                     followed: followControl?.state.isFollowed == true, factsScroll: factsScroll, selection: $selection,
-                                    height: $panelHeight,
                                     filter: filter, query: query,
                                     locationNote: $locationNote, stars: stars)
                             }
@@ -113,9 +126,39 @@ struct MapTab: View {
                 }
             }
         }
-        .task(id: TrainsRun(revision: store.revision, pace: pace)) {
+        .environment(\.mapPanelRouter, panelRouter)
+        .onAppear {
+            panelRouter.onSelect = { page, lowerPanel in
+                selection = page
+                if lowerPanel { panelHeight = .half }
+            }
+        }
+        .task(
+            id: TrainsRun(
+                revision: store.revision,
+                pace: pace,
+                runKind: previewClock.runKind,
+                playbackBegan: previewClock.playbackBegan
+            )
+        ) {
             guard let engine = store.engine else { return }
-            await trains.run(engine: engine, revision: store.revision, time: time, pace: pace)
+            await trains.run(
+                engine: engine,
+                revision: store.revision,
+                time: previewClock.activeTimeSource(wrapping: time),
+                pace: pace
+            )
+        }
+        .onChange(of: previewClock.previewDate) { _, date in
+            guard previewClock.runKind == .paused, let date, let engine = store.engine else { return }
+            trains.snap(engine: engine, revision: store.revision, at: date)
+        }
+        .onChange(of: previewClock.isExpanded) { _, expanded in
+            if expanded, panelHeight == .full { panelHeight = .half }
+        }
+        .onChange(of: previewClock.isPreviewing) { _, previewing in
+            // Follow controls are hidden during preview mode, so release any active camera follow lock.
+            if previewing { following = nil }
         }
         .task {
             for await _ in NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange) {
@@ -138,6 +181,7 @@ struct MapTab: View {
         }
         .onChange(of: panelHeight) { _, height in
             if height != .full { searchFocused = false }
+            if height == .full, previewClock.isExpanded { previewClock.isExpanded = false }
         }
         .onChange(of: scenePhase) { _, phase in
             // Access is granted in Settings, so the note goes when the rider comes back with it.
@@ -148,15 +192,28 @@ struct MapTab: View {
         }
     }
 
-    /// The chosen train at the panel's time, worked out from its ID, so that a train that
-    /// started less than a second ago has its page at once.
+    /// The chosen train while it is running on the map, worked out from its ID, so that a train
+    /// that started less than a second ago has its page at once. Nil for a future departure that
+    /// has not left yet, or once it arrives.
     private var chosenTrain: TrainState? {
         guard case .train(let id) = selection, let engine = store.engine, let now = trains.now else { return nil }
-        return engine.train(id, at: now)
+        return engine.runningTrain(id, at: now)
+    }
+
+    /// The chosen train's stops: live while running, or its scheduled timeline before departure.
+    private func chosenTimeline(for train: TrainState?) -> TrainTimeline? {
+        guard let engine = store.engine else { return nil }
+        if let train { return engine.timeline(of: train) }
+        guard case .train(let id) = selection, let now = trains.now else { return nil }
+        return engine.timeline(for: id, at: now)
     }
 
     private var pace: TrainsModel.Pace {
-        if time.isPinned || scenePhase != .active { return .still }
+        if scenePhase != .active { return .still }
+        if previewClock.isPlaying {
+            return (reduceMotion || lowPower) ? .every(.seconds(1)) : .every(.milliseconds(50))
+        }
+        if time.isPinned || previewClock.runKind == .paused { return .still }
         if reduceMotion || lowPower || !trains.trainInSight { return .every(.seconds(1)) }
         return .every(trains.frame)
     }
@@ -175,9 +232,57 @@ struct MapTab: View {
             colour: palette.slot(of: trip.line), follower: follower, time: time, following: $following)
     }
 
-    private func color(of train: TrainState?) -> Color {
-        palette.color(forLine: train.flatMap { store.timetable?.trips[$0.trip].line } ?? 0)
+    private var selectedTrainColor: Color {
+        guard case .train(let id) = selection,
+            let trips = store.timetable?.trips,
+            trips.indices.contains(id.trip)
+        else { return palette.color(forLine: 0) }
+        return palette.color(forLine: trips[id.trip].line)
     }
+}
+
+/// One-shot map camera focus request triggered by panel actions (line selection, station search,
+/// starred stations, and line detail stops), never by direct map marker taps.
+struct CameraFocusRequest: Equatable {
+    enum Target: Equatable {
+        case line(Int)
+        case station(Int)
+    }
+
+    let target: Target
+    /// Monotonic counter so re-selecting the same target still frames the camera again.
+    let sequence: Int
+
+    static func next(_ target: Target, after previous: Self?) -> Self {
+        Self(target: target, sequence: (previous?.sequence ?? 0) + 1)
+    }
+}
+
+/// Routes panel row actions to `MapTab`'s selection, panel height, and one-shot camera framing.
+/// Owned once by `MapTab` and injected via environment so lists and rows never re-evaluate on
+/// selection, height, or camera focus changes.
+@Observable
+final class MapPanelRouter {
+    private(set) var cameraFocus: CameraFocusRequest?
+    @ObservationIgnored var onSelect: ((PageSelection, Bool) -> Void)?
+
+    func openLine(_ line: Int, lowerPanel: Bool = false) {
+        onSelect?(.line(line), lowerPanel)
+        cameraFocus = .next(.line(line), after: cameraFocus)
+    }
+
+    func openStation(_ station: Int, lowerPanel: Bool = false) {
+        onSelect?(.station(station), lowerPanel)
+        cameraFocus = .next(.station(station), after: cameraFocus)
+    }
+
+    func openTrain(_ train: TrainState.ID) {
+        onSelect?(.train(train), false)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var mapPanelRouter: MapPanelRouter?
 }
 
 extension Coordinate {
@@ -190,12 +295,19 @@ extension MKCoordinateRegion {
     static let lithuania = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 55.25, longitude: 23.9),
         span: MKCoordinateSpan(latitudeDelta: 3.0, longitudeDelta: 6.4))
+
+    init(_ box: CoordinateBox) {
+        self.init(
+            center: box.center.location,
+            span: MKCoordinateSpan(latitudeDelta: box.latitudeDelta, longitudeDelta: box.longitudeDelta))
+    }
 }
 
 #Preview {
     @Previewable @State var store = TimetableStore()
     MapTab(store: store, selection: .constant(nil), following: .constant(nil))
         .environment(TrainFollower())
+        .environment(PreviewClock())
         .task { await store.load(from: Bundle.main.bundleURL.appending(path: "timetable.json")) }
 }
 
@@ -203,4 +315,6 @@ private struct TrainsRun: Equatable {
     /// The store's timetable revision: a new timetable restarts the trains on its own engine.
     let revision: Int
     let pace: TrainsModel.Pace
+    let runKind: PreviewClock.RunKind
+    let playbackBegan: Date?
 }

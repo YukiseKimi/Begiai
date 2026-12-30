@@ -12,10 +12,17 @@ enum A11yID {
         static let locate = "map.locate"
         static let perspective = "map.perspective"
         static let fitNetwork = "map.fitNetwork"
+        static let statusPill = "map.statusPill"
+        static let scrubberPlay = "map.scrubberPlay"
+        static let scrubberTimeline = "map.scrubberTimeline"
+        static let scrubberNow = "map.scrubberNow"
+        static let displayOptions = "map.displayOptions"
+        static let appearancePicker = "map.appearancePicker"
         static let starredStation = "map.starredStation"
         static let stationChip = "map.stationChip"
         static let search = "map.search"
         static let searchResult = "map.searchResult"
+        static let lineSearchResult = "map.lineSearchResult"
         static let column = "map.column"
         static let trainGone = "map.trainGone"
     }
@@ -34,6 +41,15 @@ enum A11yID {
         static let back = "board.back"
         static let row = "board.row"
         static let star = "board.star"
+    }
+
+    enum LineDetail {
+        static let title = "lineDetail.title"
+        static let back = "lineDetail.back"
+        static let star = "lineDetail.star"
+        static let frequency = "lineDetail.frequency"
+        static let train = "lineDetail.train"
+        static let stop = "lineDetail.stop"
     }
 
     enum LineDiagram {
@@ -105,18 +121,31 @@ enum A11yID {
         Entry(id: Map.locate, element: "the Locate button on the map", screen: "Map"),
         Entry(id: Map.perspective, element: "the 3D/2D perspective button on the map", screen: "Map"),
         Entry(id: Map.fitNetwork, element: "the button that fits all of Lithuania on the map", screen: "Map"),
+        Entry(id: Map.statusPill, element: "the Vilnius clock and running train count pill on the map", screen: "Map"),
+        Entry(id: Map.scrubberPlay, element: "the play and pause button on the timetable scrubber", screen: "Map"),
+        Entry(id: Map.scrubberTimeline, element: "the 24-hour timetable histogram and playhead scrubber", screen: "Map"),
+        Entry(id: Map.scrubberNow, element: "the Now button that returns the map to live time", screen: "Map"),
+        Entry(id: Map.displayOptions, element: "the display options button on the map", screen: "Map"),
+        Entry(id: Map.appearancePicker, element: "the Auto, Light and Dark map appearance picker", screen: "Map, About"),
         Entry(id: Map.firstTrain, element: "the first train on the night card", screen: "Map"),
         Entry(id: Map.station, element: "each station marker on the map", screen: "Map"),
         Entry(id: Map.starredStation, element: "each starred station with its next train, above the lines", screen: "Map"),
         Entry(id: Map.stationChip, element: "the station button over a chosen train that stands at a station", screen: "Map"),
-        Entry(id: Map.search, element: "the field that finds a station, above the line filter", screen: "Map"),
+        Entry(id: Map.search, element: "the field that finds a station or line, above the line filter", screen: "Map"),
         Entry(id: Map.searchResult, element: "each station found by the search field", screen: "Map"),
+        Entry(id: Map.lineSearchResult, element: "each line found by the search field", screen: "Map"),
         Entry(id: Map.column, element: "the glass column that holds the panel beside the map on a wide screen", screen: "Map"),
         Entry(id: Map.trainGone, element: "the note that a linked train has finished its trip", screen: "Map"),
         Entry(id: Board.title, element: "the station name on its board", screen: "Board"),
         Entry(id: Board.back, element: "the Lines button on a station board, or its Close button in a sheet", screen: "Board"),
         Entry(id: Board.row, element: "each departure on a station board", screen: "Board"),
         Entry(id: Board.star, element: "the star button of a station board", screen: "Board"),
+        Entry(id: LineDetail.title, element: "the line name on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.back, element: "the Lines button on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.star, element: "the star button on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.frequency, element: "how often trains leave on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.train, element: "each active train on a line detail page", screen: "Line Detail"),
+        Entry(id: LineDetail.stop, element: "each ordered stop on a line detail page", screen: "Line Detail"),
         Entry(id: LineDiagram.page, element: "the name of the line on the Line Diagram tab", screen: "Line Diagram"),
         Entry(id: LineDiagram.chip, element: "each line chip at the top of the Line Diagram", screen: "Line Diagram"),
         Entry(id: LineDiagram.frequency, element: "how often the trains of the chosen line leave", screen: "Line Diagram"),
@@ -130,8 +159,8 @@ enum A11yID {
         Entry(id: About.timetableDate, element: "the date of the timetable in use", screen: "About"),
         Entry(id: About.source, element: "the link to the timetable source", screen: "About"),
         Entry(id: About.unofficial, element: "the note that the app is not from LTG", screen: "About"),
-        Entry(id: About.largerMarkers, element: "the Larger markers toggle", screen: "About"),
-        Entry(id: About.highContrast, element: "the High contrast toggle", screen: "About"),
+        Entry(id: About.largerMarkers, element: "the Larger markers toggle", screen: "About, Map"),
+        Entry(id: About.highContrast, element: "the High contrast toggle", screen: "About, Map"),
         Entry(id: About.tipThanks, element: "the thank-you after a completed tip", screen: "About"),
         Entry(id: About.tipWaiting, element: "the waiting note after a pending tip", screen: "About"),
         Entry(id: About.tipFailed, element: "the failure note after a failed tip", screen: "About"),

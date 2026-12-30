@@ -10,6 +10,7 @@ public struct Departure: Identifiable, Equatable, Sendable {
     public let id: ID
     public let time: Date
     public let destination: String
+    public let line: Int
     public let startsHere: Bool
     public let tomorrow: Bool
 }
@@ -39,11 +40,13 @@ extension MotionEngine {
                 }
             }
             guard let best = earliest else { return [] }
-            let stops = timetable.trips[best.trip].stops
+            let trip = timetable.trips[best.trip]
+            let stops = trip.stops
             return [
                 Departure(
                     id: Departure.ID(trip: best.trip, day: best.day, stop: best.stop), time: best.time,
                     destination: timetable.stations[stops[stops.count - 1].station].name,
+                    line: trip.line,
                     startsHere: best.stop == 0, tomorrow: best.time >= tomorrowStart)
             ]
         }
@@ -52,11 +55,13 @@ extension MotionEngine {
             for call in calls where serviceDay.tripSet.contains(call.trip) {
                 let time = serviceDay.zero.addingTimeInterval(schedule(of: call.trip).departures[call.stop])
                 guard time >= date else { continue }
-                let stops = timetable.trips[call.trip].stops
+                let trip = timetable.trips[call.trip]
+                let stops = trip.stops
                 rows.append(
                     Departure(
                         id: Departure.ID(trip: call.trip, day: serviceDay.date, stop: call.stop), time: time,
                         destination: timetable.stations[stops[stops.count - 1].station].name,
+                        line: trip.line,
                         startsHere: call.stop == 0, tomorrow: time >= tomorrowStart))
             }
         }

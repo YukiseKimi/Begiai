@@ -3,7 +3,8 @@ import MapKit
 import SwiftUI
 
 /// Compact right-edge Liquid Glass control stack: a unified camera pill (Locate, `3D`/`2D`,
-/// and fit Lithuania) above About and the auto-hiding MapKit compass.
+/// and fit Lithuania) above a secondary pill (Display options and About) and the auto-hiding
+/// MapKit compass.
 struct MapControlsStack: View {
     let timetable: Timetable?
     let canvas: MapCanvasState
@@ -29,7 +30,14 @@ struct MapControlsStack: View {
                 }
                 .glassEffect(in: .capsule)
 
-                AboutButton(timetable: timetable)
+                VStack(spacing: 0) {
+                    MapDisplayOptionsButton(standalone: false)
+                    Divider()
+                        .frame(width: 24)
+                    AboutButton(timetable: timetable, standalone: false)
+                }
+                .glassEffect(in: .capsule)
+
                 MapCompass(scope: mapScope)
             }
         }
@@ -76,17 +84,14 @@ private struct PerspectiveButton: View {
 
 private struct PerspectiveLabel: View {
     let is3D: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title3) private var size = 44.0
 
     var body: some View {
-        Sized(is3D: is3D)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-
-    private struct Sized: View {
-        let is3D: Bool
-        @ScaledMetric(relativeTo: .title3) private var size = 44.0
-
-        var body: some View {
+        if typeSize.isAccessibilitySize {
+            MapCircleLabel(systemName: is3D ? "view.2d" : "view.3d")
+                .foregroundStyle(is3D ? Color.accentColor : Color.primary)
+        } else {
             Text(verbatim: is3D ? "2D" : "3D")
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(is3D ? Color.accentColor : Color.primary)
