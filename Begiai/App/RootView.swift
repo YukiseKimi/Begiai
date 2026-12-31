@@ -7,7 +7,6 @@ struct RootView: View {
     @AppStorage("welcome.seen") private var welcomeSeen = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.timeSource) private var time
-    @Environment(\.widgetSyncEnabled) private var widgetSyncEnabled
     @State private var tab = RootTab.map
     /// A train or station link to open, from a Live Activity or Home Screen widget, kept until the timetable is in.
     @State private var link: DeepLink?
@@ -71,11 +70,7 @@ struct RootView: View {
         // timetable is still loading, and the store has nothing to swap.
         .task(id: scenePhase) {
             guard scenePhase == .active, idle else { return }
-            let previousRevision = store.revision
             await store.adoptPending { idle }
-            if store.revision != previousRevision, widgetSyncEnabled {
-                WidgetSync.reloadStationWidgets()
-            }
         }
         // The map keeps its zoom only while it follows the train opened from the diagram: once it
         // lets that train go, Follow and Show train zoom in again.

@@ -18,8 +18,11 @@ struct StationBoard: View {
     /// The next departures, the same array while they stay the same, so the board compares
     /// them cheaply each second.
     @State private var departures: [Departure] = []
+    /// Serving lines for this station, updated only when the station or timetable changes rather
+    /// than on every 1 Hz tick.
+    @State private var servingLines: [StationChangeLine] = []
 
-    private var servingLines: [StationChangeLine] {
+    private func loadServingLines() -> [StationChangeLine] {
         guard engine.linesByStation.indices.contains(station) else { return [] }
         let timetableLines = engine.timetable.lines
         return engine.linesByStation[station].compactMap { line in
@@ -29,15 +32,18 @@ struct StationBoard: View {
     }
 
     var body: some View {
-        let lines = servingLines
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 LEDBoard(departures: departures, now: now)
-                if lines.count >= 2 {
-                    StationChangesSection(lines: lines, onSelectLine: onSelectLine)
+                if servingLines.count >= 2 {
+                    StationChangesSection(lines: servingLines, onSelectLine: onSelectLine)
                 }
             }
             .padding(.bottom, 12)
+        }
+        .onChange(of: StationLinesKey(station: station, feedDate: engine.timetable.feedDate), initial: true) {
+            let latest = loadServingLines()
+            if latest != servingLines { servingLines = latest }
         }
         .onChange(of: BoardMoment(station: station, tick: tick ?? now), initial: true) {
             let latest = engine.departures(from: station, at: now)
@@ -115,6 +121,11 @@ private struct ChangeLineButton: View {
         .accessibilityHint(Text(.boardOpenLineHint))
         .accessibilityIdentifier(A11yID.Board.changeLine)
     }
+}
+
+private struct StationLinesKey: Equatable {
+    let station: Int
+    let feedDate: Int
 }
 
 private struct BoardMoment: Equatable {

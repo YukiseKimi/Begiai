@@ -105,7 +105,7 @@ struct TimetableStorePendingTests {
                 return isIdle
             }
         }
-        await Task.yield()
+        // Flip before awaiting so `stillIdle()` deterministically observes `false` after decode.
         isIdle = false
         await adoption.value
         #expect(stillIdleChecks == 1)
@@ -142,11 +142,12 @@ struct TimetableStorePendingTests {
                 return isIdle
             }
         }
-        await Task.yield()
+        // `isAdopting` is claimed synchronously on `@MainActor` before the first `await`,
+        // so the second concurrent caller returns immediately and `stillIdle` runs exactly once.
         isIdle = false
         await first.value
         await second.value
-        #expect(stillIdleChecks >= 1)
+        #expect(stillIdleChecks == 1)
         #expect(store.timetable?.feedDate == 20_261_117)
         #expect(store.revision == loadedRevision)
         #expect(store.state == .ready)

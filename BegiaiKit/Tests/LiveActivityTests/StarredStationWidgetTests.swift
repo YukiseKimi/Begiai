@@ -224,7 +224,10 @@ struct StarredStationWidgetTests {
 
     @Test(arguments: [
         (2026, 3, 28, 22, 30),  // night before spring-forward DST in Vilnius
+        (2026, 3, 29, 2, 30),  // spring-forward DST morning before jump
+        (2026, 3, 29, 4, 15),  // spring-forward DST morning after jump
         (2026, 10, 24, 23, 15),  // night before fall-back DST in Vilnius
+        (2026, 10, 25, 3, 30),  // fall-back DST morning
         (2026, 11, 17, 7, 59),  // right before a departure
         (2026, 11, 17, 8, 0),  // exactly on a departure
         (2026, 11, 17, 12, 0),  // midday gap before next day's morning trains

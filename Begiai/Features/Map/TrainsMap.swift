@@ -216,6 +216,9 @@ struct TrainsMap: View {
             )
             .mapControls {}
             .accessibilityIdentifier(A11yID.Map.page)
+            .onMapCameraChange(frequency: .continuous) { _ in
+                canvas.invalidateStationObstacles()
+            }
             .onMapCameraChange { context in
                 trains.look(at: context.region, distance: context.camera.distance)
                 canvas.cameraCenter = context.camera.centerCoordinate
@@ -272,6 +275,9 @@ struct TrainsMap: View {
         }
         .onChange(of: panelRouter.cameraFocus, initial: true) { _, request in
             applyCameraFocus(request)
+        }
+        .onChange(of: position) {
+            canvas.invalidateStationObstacles()
         }
         .onChange(of: position.positionedByUser) { _, byUser in
             if byUser { following = nil }

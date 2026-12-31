@@ -13,8 +13,12 @@ public enum SharedWidgetStore: Sendable {
         fileManager.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
     }
 
+    /// Keeps re-downloadable timetable files inside `Library/Caches` of the App Group container so
+    /// iCloud never backs them up while still letting widgets read them offline.
     public static func sharedTimetableFolder(containerURL: URL? = defaultContainerURL()) -> URL? {
-        containerURL?.appending(path: timetableDirectoryName, directoryHint: .isDirectory)
+        containerURL?
+            .appending(path: "Library/Caches", directoryHint: .isDirectory)
+            .appending(path: timetableDirectoryName, directoryHint: .isDirectory)
     }
 
     /// Reads the ordered list of starred station names from `starred-stations.json` in `folder`.

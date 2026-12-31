@@ -136,7 +136,10 @@ struct MapTab: View {
             }
         }
         .onChange(of: externalFocus, initial: true) { _, request in
-            if let request { panelRouter.focus(request.target) }
+            if let request {
+                if panelHeight == .peek { panelHeight = .half }
+                panelRouter.focus(request.target)
+            }
         }
         .task(
             id: TrainsRun(

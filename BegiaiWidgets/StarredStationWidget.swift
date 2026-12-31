@@ -168,7 +168,17 @@ nonisolated struct StarredStationProvider: AppIntentTimelineProvider {
             limit: 5,
             maxEntries: 16
         ).map { StationWidgetEntry(date: $0.date, snapshot: $0.snapshot) }
-        return Timeline(entries: entries, policy: .atEnd)
+        let policy: TimelineReloadPolicy
+        if entries.first?.snapshot.stationName == nil {
+            // The main app calls `WidgetSync.reloadStationWidgets()` when a station is starred.
+            policy = .never
+        } else if entries.last.map({ $0.date <= now }) ?? true {
+            let nextMidnight = ServiceDate(now).adding(days: 1).midnight
+            policy = .after(max(nextMidnight, now.addingTimeInterval(3600)))
+        } else {
+            policy = .atEnd
+        }
+        return Timeline(entries: entries, policy: policy)
     }
 }
 
@@ -359,6 +369,7 @@ private struct MediumDepartureRow: View {
                 .font(.subheadline)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .layoutPriority(1)
             if departure.tomorrow {
                 Text(.widgetTomorrow)
                     .font(.caption2.weight(.medium))
@@ -366,15 +377,20 @@ private struct MediumDepartureRow: View {
                     .lineLimit(1)
                     .fixedSize()
             } else if departure.startsHere {
-                Label {
-                    Text(.widgetStartsHere)
-                } icon: {
+                ViewThatFits(in: .horizontal) {
+                    Label {
+                        Text(.widgetStartsHere)
+                    } icon: {
+                        Image(systemName: "arrow.up.forward.circle")
+                    }
+                    .lineLimit(1)
+                    .fixedSize()
+
                     Image(systemName: "arrow.up.forward.circle")
+                        .accessibilityLabel(Text(.widgetStartsHere))
                 }
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.green)
-                .lineLimit(1)
-                .fixedSize()
             }
             Spacer(minLength: 4)
             if !departure.tomorrow, departure.time.timeIntervalSince(referenceDate) <= 3600 {
@@ -403,17 +419,25 @@ private struct WidgetCountdown: View {
             // when rendering live `Text(.dateRange(...))` in non-English locales, while still
             // respecting SwiftUI preview/environment locale overrides.
             let fixedLocale = Locale(identifier: locale.identifier)
-            let style = Date.ComponentsFormatStyle(style: .narrow, locale: fixedLocale, fields: [.hour, .minute])
-            // 59 minutes ("59m" / "59 min.") is at least as wide as every reading up to 1h.
-            let widest = (referenceDate..<referenceDate.addingTimeInterval(59 * 60)).formatted(style)
-            Text(verbatim: widest)
-                .hidden()
-                .overlay(alignment: .trailing) {
-                    Text(.dateRange(endingAt: departureTime), format: style)
-                }
-                .monospacedDigit()
-                .fixedSize()
-                .environment(\.locale, fixedLocale)
+            let narrowStyle = Date.ComponentsFormatStyle(style: .narrow, locale: fixedLocale, fields: [.hour, .minute])
+            let wideStyle = Date.ComponentsFormatStyle(style: .wide, locale: fixedLocale, fields: [.hour, .minute])
+            // Reserve the wider of 59 min ("59 min") and 60 min ("1 godz." in Polish) so the live
+            // range never clips at the 60-minute boundary.
+            let widest59 = (referenceDate..<referenceDate.addingTimeInterval(59 * 60)).formatted(narrowStyle)
+            let widest60 = (referenceDate..<referenceDate.addingTimeInterval(60 * 60)).formatted(narrowStyle)
+            ZStack(alignment: .trailing) {
+                Text(verbatim: widest59)
+                Text(verbatim: widest60)
+            }
+            .hidden()
+            .overlay(alignment: .trailing) {
+                Text(.dateRange(endingAt: departureTime), format: narrowStyle)
+            }
+            .monospacedDigit()
+            .fixedSize()
+            .environment(\.locale, fixedLocale)
+            // Speak the wide form so VoiceOver never reads "12m" as "12 metres".
+            .accessibilityLabel(Text(.dateRange(endingAt: departureTime), format: wideStyle))
         }
     }
 }
