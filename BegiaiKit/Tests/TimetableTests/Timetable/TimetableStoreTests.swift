@@ -92,6 +92,70 @@ struct TimetableStorePendingTests {
         #expect(store.timetable?.feedDate == 20_261_118)
     }
 
+    @Test func idleFlippingMidDecodeAbortsSwapAndResetsIsAdopting() async throws {
+        let feed = try FakePages(feedDate: 20_261_118).feed()
+        let store = try await loadedStore(feedDate: 20_261_117, feed: feed)
+        let loadedRevision = store.revision
+        #expect(await feed.refresh(now: now, loaded: 20_261_117) == .saved(feedDate: 20_261_118))
+        var isIdle = true
+        var stillIdleChecks = 0
+        let adoption = Task {
+            await store.adoptPending {
+                stillIdleChecks += 1
+                return isIdle
+            }
+        }
+        await Task.yield()
+        isIdle = false
+        await adoption.value
+        #expect(stillIdleChecks == 1)
+        #expect(store.timetable?.feedDate == 20_261_117)
+        #expect(store.revision == loadedRevision)
+        #expect(store.state == .ready)
+        isIdle = true
+        await store.adoptPending {
+            stillIdleChecks += 1
+            return isIdle
+        }
+        #expect(stillIdleChecks == 2)
+        #expect(store.timetable?.feedDate == 20_261_118)
+        #expect(store.revision == loadedRevision + 1)
+        #expect(store.state == .ready)
+    }
+
+    @Test func concurrentAdoptPendingWhenBusyMidFlightLeavesStoreCleanAndUnwedged() async throws {
+        let feed = try FakePages(feedDate: 20_261_118).feed()
+        let store = try await loadedStore(feedDate: 20_261_117, feed: feed)
+        let loadedRevision = store.revision
+        #expect(await feed.refresh(now: now, loaded: 20_261_117) == .saved(feedDate: 20_261_118))
+        var isIdle = true
+        var stillIdleChecks = 0
+        let first = Task {
+            await store.adoptPending {
+                stillIdleChecks += 1
+                return isIdle
+            }
+        }
+        let second = Task {
+            await store.adoptPending {
+                stillIdleChecks += 1
+                return isIdle
+            }
+        }
+        await Task.yield()
+        isIdle = false
+        await first.value
+        await second.value
+        #expect(stillIdleChecks >= 1)
+        #expect(store.timetable?.feedDate == 20_261_117)
+        #expect(store.revision == loadedRevision)
+        #expect(store.state == .ready)
+        await store.adoptPending { true }
+        #expect(store.timetable?.feedDate == 20_261_118)
+        #expect(store.revision == loadedRevision + 1)
+        #expect(store.state == .ready)
+    }
+
     @Test func aSavedTimetableNoNewerThanTheLoadedOneIsNotUsed() async throws {
         let feed = try FakePages(feedDate: 20_261_118).feed()
         #expect(await feed.refresh(now: now, loaded: 20_261_117) == .saved(feedDate: 20_261_118))
