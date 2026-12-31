@@ -16,6 +16,18 @@
             "state" : "needs_review",
             "value" : "Atvyko"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przyjechał"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прибыл"
+          }
         }
       }
     },
@@ -33,6 +45,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Atvyksta"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przyjazd"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прибытие"
           }
         }
       }
@@ -52,6 +76,18 @@
             "state" : "needs_review",
             "value" : "Stotyje %1$(station)@, išvyksta %2$(time)@"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na stacji %1$(station)@, odjazd %2$(time)@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На станции %1$(station)@, отправление %2$(time)@"
+          }
         }
       }
     },
@@ -69,6 +105,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Išvyksta"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odjazd"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправление"
           }
         }
       }
@@ -88,6 +136,18 @@
             "state" : "needs_review",
             "value" : "Kita: %1$(station)@ %2$(time)@"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Następna: %1$(station)@ %2$(time)@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующая: %1$(station)@ %2$(time)@"
+          }
         }
       }
     },
@@ -105,6 +165,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Kita stotis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Następna stacja"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующая станция"
           }
         }
       }
@@ -124,6 +196,18 @@
             "state" : "needs_review",
             "value" : "Pagal tvarkaraštį"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Według rozkładu"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По расписанию"
+          }
         }
       }
     },
@@ -137,6 +221,18 @@
           }
         },
         "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$@"
@@ -159,6 +255,18 @@
             "state" : "needs_review",
             "value" : "Pravažiuota stočių: %1$(passed)lld iš %2$(total)lld"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przejechano stacji: %1$(passed)lld z %2$(total)lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пройдено остановок: %1$(passed)lld из %2$(total)lld"
+          }
         }
       }
     },
@@ -177,6 +285,18 @@
             "state" : "needs_review",
             "value" : "%1$(origin)@ → %2$(destination)@"
           }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(origin)@ → %2$(destination)@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(origin)@ → %2$(destination)@"
+          }
         }
       }
     },
@@ -192,8 +312,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pasirinkite stotį arba palikite tuščią, kad rodytų pirmą žvaigždute pažymėtą stotį."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz stację do wyświetlenia lub pozostaw puste, aby użyć pierwszej stacji z gwiazdką."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите станцию для показа или оставьте пустым для первой избранной станции."
           }
         }
       }
@@ -210,8 +342,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pasirinkti stotį"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz stację"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать станцию"
           }
         }
       }
@@ -228,8 +372,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Artimiausi traukinių išvykimai iš žvaigždute pažymėtos stoties pagal tvarkaraštį."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najbliższe odjazdy pociągów ze stacji z gwiazdką, prosto z rozkładu jazdy."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ближайшие отправления поездов с избранной станции прямо из расписания."
           }
         }
       }
@@ -246,8 +402,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stoties išvykimai"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odjazdy ze stacji"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправления со станции"
           }
         }
       }
@@ -264,8 +432,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pažymėkite stotį žvaigždute programėlėje „Bėgiai“, kad čia matytumėte artimiausius traukinius"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznacz stację gwiazdką w Bėgiai, aby widzieć tutaj jej najbliższe pociągi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметьте станцию звёздочкой в Bėgiai, чтобы видеть ближайшие поезда здесь"
           }
         }
       }
@@ -282,8 +462,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nėra pažymėtos stoties"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak stacji z gwiazdką"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет избранной станции"
           }
         }
       }
@@ -300,8 +492,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tvarkaraštyje artimiausių traukinių nėra"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak najbliższych pociągów w rozkładzie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В расписании нет ближайших поездов"
           }
         }
       }
@@ -318,8 +522,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Dabar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teraz"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас"
           }
         }
       }
@@ -336,8 +552,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pagal tvarkaraštį"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Według rozkładu"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По расписанию"
           }
         }
       }
@@ -354,8 +582,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Išvyksta iš čia"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stacja początkowa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начальная станция"
           }
         }
       }
@@ -372,8 +612,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stotis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stacja"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Станция"
           }
         }
       }
@@ -390,8 +642,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stotis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stacja"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Станция"
           }
         }
       }
@@ -408,8 +672,20 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rytoj"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jutro"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завтра"
           }
         }
       }
