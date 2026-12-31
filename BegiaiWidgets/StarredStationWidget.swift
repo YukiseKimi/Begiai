@@ -392,29 +392,29 @@ private struct MediumDepartureRow: View {
 private struct WidgetCountdown: View {
     let departureTime: Date
     let referenceDate: Date
+    @Environment(\.locale) private var locale
 
     var body: some View {
         if departureTime <= referenceDate {
             Text(.widgetNow)
                 .fixedSize()
         } else {
+            // Pin the concrete locale identifier so SpringBoard does not fall back to English
+            // when rendering live `Text(.dateRange(...))` in non-English locales, while still
+            // respecting SwiftUI preview/environment locale overrides.
+            let fixedLocale = Locale(identifier: locale.identifier)
+            let style = Date.ComponentsFormatStyle(style: .narrow, locale: fixedLocale, fields: [.hour, .minute])
             // 59 minutes ("59m" / "59 min.") is at least as wide as every reading up to 1h.
-            let widest = (referenceDate..<referenceDate.addingTimeInterval(59 * 60)).formatted(Self.style)
+            let widest = (referenceDate..<referenceDate.addingTimeInterval(59 * 60)).formatted(style)
             Text(verbatim: widest)
                 .hidden()
                 .overlay(alignment: .trailing) {
-                    Text(.dateRange(endingAt: departureTime), format: Self.style)
+                    Text(.dateRange(endingAt: departureTime), format: style)
                 }
                 .monospacedDigit()
                 .fixedSize()
-                .environment(\.locale, Self.locale)
+                .environment(\.locale, fixedLocale)
         }
-    }
-
-    private static var locale: Locale { Locale(identifier: Locale.current.identifier) }
-
-    private static var style: Date.ComponentsFormatStyle {
-        Date.ComponentsFormatStyle(style: .narrow, locale: locale, fields: [.hour, .minute])
     }
 }
 
