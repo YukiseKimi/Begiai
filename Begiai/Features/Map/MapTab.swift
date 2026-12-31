@@ -12,6 +12,8 @@ struct MapTab: View {
     @Binding var following: TrainState.ID?
     /// The train the map follows at the zoom it has; RootView sets it for a Line Diagram train.
     var keepsZoomFor: TrainState.ID?
+    /// One-shot camera focus request from RootView, such as tapping a Home Screen station widget.
+    var externalFocus: CameraFocusRequest?
     @Environment(\.timeSource) private var time
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -132,6 +134,9 @@ struct MapTab: View {
                 selection = page
                 if lowerPanel { panelHeight = .half }
             }
+        }
+        .onChange(of: externalFocus, initial: true) { _, request in
+            if let request { panelRouter.focus(request.target) }
         }
         .task(
             id: TrainsRun(
@@ -278,6 +283,10 @@ final class MapPanelRouter {
 
     func openTrain(_ train: TrainState.ID) {
         onSelect?(.train(train), false)
+    }
+
+    func focus(_ target: CameraFocusRequest.Target) {
+        cameraFocus = .next(target, after: cameraFocus)
     }
 }
 

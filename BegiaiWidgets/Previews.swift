@@ -100,3 +100,17 @@ extension FollowedTrain.Status {
     // Once in, the arrival time stays whole and the long name gives way.
     FollowedTrain.Status.arrived
 }
+
+#Preview("Station Small", as: .systemSmall) {
+    StarredStationWidget()
+} timeline: {
+    StationWidgetEntry(date: .now, snapshot: .placeholder())
+    StationWidgetEntry(date: .now, snapshot: .empty)
+}
+
+#Preview("Station Medium", as: .systemMedium) {
+    StarredStationWidget()
+} timeline: {
+    StationWidgetEntry(date: .now, snapshot: .placeholder())
+    StationWidgetEntry(date: .now, snapshot: .empty)
+}

@@ -179,6 +179,240 @@
           }
         }
       }
+    },
+    "Widget.ConfigDescription" : {
+      "comment" : "Home Screen widget configuration: explains how station selection works.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a station to show, or leave empty for your first starred station."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pasirinkite stotį arba palikite tuščią, kad rodytų pirmą žvaigždute pažymėtą stotį."
+          }
+        }
+      }
+    },
+    "Widget.ConfigTitle" : {
+      "comment" : "Home Screen widget configuration: title of the station selection intent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Station"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pasirinkti stotį"
+          }
+        }
+      }
+    },
+    "Widget.Description" : {
+      "comment" : "Home Screen widget gallery: description of the starred station departures widget.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming train departures from a starred station, straight from the timetable."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Artimiausi traukinių išvykimai iš žvaigždute pažymėtos stoties pagal tvarkaraštį."
+          }
+        }
+      }
+    },
+    "Widget.DisplayName" : {
+      "comment" : "Home Screen widget gallery: display name of the starred station departures widget.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Station Departures"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stoties išvykimai"
+          }
+        }
+      }
+    },
+    "Widget.EmptyMessage" : {
+      "comment" : "Home Screen widget empty state: prompts the rider to star a station in Bėgiai.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Star a station in Bėgiai to see its next trains here"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pažymėkite stotį žvaigždute programėlėje „Bėgiai“, kad čia matytumėte artimiausius traukinius"
+          }
+        }
+      }
+    },
+    "Widget.EmptyTitle" : {
+      "comment" : "Home Screen widget empty state: heading when no station is starred or chosen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Starred Station"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nėra pažymėtos stoties"
+          }
+        }
+      }
+    },
+    "Widget.NoDepartures" : {
+      "comment" : "Home Screen widget: shown when the timetable has no upcoming departures for the station.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No upcoming trains in the timetable"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tvarkaraštyje artimiausių traukinių nėra"
+          }
+        }
+      }
+    },
+    "Widget.Now" : {
+      "comment" : "Home Screen widget: shown for a train departing right now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dabar"
+          }
+        }
+      }
+    },
+    "Widget.Scheduled" : {
+      "comment" : "Home Screen widget: indicates departure times come from the timetable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scheduled"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pagal tvarkaraštį"
+          }
+        }
+      }
+    },
+    "Widget.StartsHere" : {
+      "comment" : "Home Screen widget: marks a train that begins its journey at this station.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts here"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Išvyksta iš čia"
+          }
+        }
+      }
+    },
+    "Widget.StationParameter" : {
+      "comment" : "Home Screen widget configuration: label of the station picker parameter.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Station"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stotis"
+          }
+        }
+      }
+    },
+    "Widget.StationType" : {
+      "comment" : "Home Screen widget configuration: singular entity type name for a railway station.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Station"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stotis"
+          }
+        }
+      }
+    },
+    "Widget.Tomorrow" : {
+      "comment" : "Home Screen widget: marks a train departing after midnight on the next day.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomorrow"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rytoj"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

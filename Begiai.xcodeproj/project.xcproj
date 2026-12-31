@@ -41,6 +41,7 @@
           "target": "BegiaiWidgets",
           "inclusions": [
             "A11yID.swift",
+            "timetable.json",
           ],
         },
       ],
@@ -92,6 +93,7 @@
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "BEGIAI_SEALED_LAUNCH[config=Debug]": "YES",
         "BEGIAI_SEALED_LAUNCH[config=Release]": "NO",
+        "CODE_SIGN_ENTITLEMENTS": "Config/Begiai.entitlements",
         "DEVELOPMENT_TEAM": "4V4WYXA8NM",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Config/Begiai-Info.plist",
@@ -150,6 +152,7 @@
       ],
       "build-settings": {
         "APPLICATION_EXTENSION_API_ONLY": "YES",
+        "CODE_SIGN_ENTITLEMENTS": "Config/BegiaiWidgets.entitlements",
         "DEVELOPMENT_TEAM": "4V4WYXA8NM",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Config/BegiaiWidgets-Info.plist",

@@ -5,6 +5,12 @@ public struct Departure: Identifiable, Equatable, Sendable {
         public let trip: Int
         public let day: ServiceDate
         public let stop: Int
+
+        public init(trip: Int, day: ServiceDate, stop: Int) {
+            self.trip = trip
+            self.day = day
+            self.stop = stop
+        }
     }
 
     public let id: ID

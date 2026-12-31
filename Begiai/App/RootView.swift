@@ -7,13 +7,16 @@ struct RootView: View {
     @AppStorage("welcome.seen") private var welcomeSeen = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.timeSource) private var time
+    @Environment(\.widgetSyncEnabled) private var widgetSyncEnabled
     @State private var tab = RootTab.map
-    /// A train link to open, from a tap on the Live Activity, kept until the timetable is in.
-    @State private var link: TrainLink?
+    /// A train or station link to open, from a Live Activity or Home Screen widget, kept until the timetable is in.
+    @State private var link: DeepLink?
     /// True after a link to a train that no longer runs: the map says so.
     @State private var linkedTrainGone = false
     /// The page open on each tab, held here so a newer timetable waits until none is open.
     @State private var mapSelection: PageSelection?
+    /// One-shot camera focus request sent to the map when a station deep link opens.
+    @State private var mapCameraFocus: CameraFocusRequest?
     /// The train the map keeps in its middle, while Follow is on and the map was not moved.
     @State private var mapFollowing: TrainState.ID?
     /// The train the map follows at the zoom it has, not in close: one opened from the Line Diagram.
@@ -28,7 +31,9 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab(.tabMap, systemImage: "map", value: .map) {
-                MapTab(store: store, selection: $mapSelection, following: $mapFollowing, keepsZoomFor: mapKeepsZoomFor)
+                MapTab(
+                    store: store, selection: $mapSelection, following: $mapFollowing,
+                    keepsZoomFor: mapKeepsZoomFor, externalFocus: mapCameraFocus)
             }
             Tab(.tabLineDiagram, systemImage: "point.topleft.down.to.point.bottomright.curvepath", value: .lineDiagram) {
                 LineDiagramTab(store: store, selection: $diagramStation)
@@ -66,7 +71,11 @@ struct RootView: View {
         // timetable is still loading, and the store has nothing to swap.
         .task(id: scenePhase) {
             guard scenePhase == .active, idle else { return }
+            let previousRevision = store.revision
             await store.adoptPending { idle }
+            if store.revision != previousRevision, widgetSyncEnabled {
+                WidgetSync.reloadStationWidgets()
+            }
         }
         // The map keeps its zoom only while it follows the train opened from the diagram: once it
         // lets that train go, Follow and Show train zoom in again.
@@ -74,27 +83,38 @@ struct RootView: View {
             if following != mapKeepsZoomFor { mapKeepsZoomFor = nil }
         }
         .onOpenURL { url in
-            link = TrainLink(url: url)
+            link = DeepLink(url: url)
         }
         .onChange(of: LinkOpening(link: link, revision: store.revision), initial: true) {
             openLink()
         }
     }
 
-    /// Opens the linked train's page on the map, or, once the train has arrived, the map with
-    /// a note that says so. A tap on the Live Activity asks to see its train, so the map follows
-    /// it again, also after a drag let it go.
+    /// Opens the linked train's page or station's board on the map. For a train that has arrived,
+    /// opens the map with a note that says so.
     private func openLink() {
         guard let link, let engine = store.engine else { return }
         self.link = nil
         previewClock.resetToLive()
         tab = .map
-        if let train = engine.train(for: link, at: time.now) {
+        switch link {
+        case .train(let trainLink):
+            if let train = engine.train(for: trainLink, at: time.now) {
+                linkedTrainGone = false
+                openOnMap(train.id, keepingZoom: false, follow: train.phase != .boarding)
+            } else {
+                mapSelection = nil
+                linkedTrainGone = true
+            }
+        case .station(let stationLink):
             linkedTrainGone = false
-            openOnMap(train.id, keepingZoom: false, follow: train.phase != .boarding)
-        } else {
-            mapSelection = nil
-            linkedTrainGone = true
+            diagramStation = nil
+            if let index = engine.stationIndex(for: stationLink) {
+                mapFollowing = nil
+                mapKeepsZoomFor = nil
+                mapSelection = .station(index)
+                mapCameraFocus = .next(.station(index), after: mapCameraFocus)
+            }
         }
     }
 
@@ -119,8 +139,23 @@ private enum RootTab: Hashable {
     case lineDiagram
 }
 
+private enum DeepLink: Equatable {
+    case train(TrainLink)
+    case station(StationLink)
+
+    init?(url: URL) {
+        if let train = TrainLink(url: url) {
+            self = .train(train)
+        } else if let station = StationLink(url: url) {
+            self = .station(station)
+        } else {
+            return nil
+        }
+    }
+}
+
 private struct LinkOpening: Equatable {
-    let link: TrainLink?
+    let link: DeepLink?
     let revision: Int
 }
 

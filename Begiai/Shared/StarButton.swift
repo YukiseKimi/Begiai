@@ -11,10 +11,15 @@ struct StarButton: View {
     let starred: Bool
     @Environment(\.modelContext) private var modelContext
     @Environment(\.timeSource) private var time
+    @Environment(\.widgetSyncEnabled) private var widgetSyncEnabled
 
     var body: some View {
         Button {
-            modelContext.toggleStarOrRollBack(kind, name: name, at: time.now)
+            if modelContext.toggleStarOrRollBack(kind, name: name, at: time.now),
+                kind == .station, widgetSyncEnabled
+            {
+                WidgetSync.syncStarredStations(from: modelContext)
+            }
         } label: {
             Image(systemName: starred ? "star.fill" : "star")
                 .foregroundStyle(starred ? .yellow : .quietText)
@@ -31,13 +36,16 @@ struct StarButton: View {
 
 extension ModelContext {
     /// Adds or removes a star; if the save fails, the change goes back and the error goes to the log.
-    func toggleStarOrRollBack(_ kind: StarKind, name: String, at date: Date) {
+    @discardableResult
+    func toggleStarOrRollBack(_ kind: StarKind, name: String, at date: Date) -> Bool {
         do {
             try withAnimation { try toggleStar(kind, name: name, at: date) }
+            return true
         } catch {
             rollback()
             Logger.begiai("stars")
                 .error("A star did not save: \(String(describing: error), privacy: .public)")
+            return false
         }
     }
 }
