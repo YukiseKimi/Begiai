@@ -253,6 +253,24 @@
         }
       }
     },
+    "Board.Changes" : {
+      "comment" : "Section heading below an interchange station's departure board listing the lines that serve it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Persėdimai"
+          }
+        }
+      }
+    },
     "Board.EveryTrainStartsHere" : {
       "comment" : "Once above a station's departure board when every train on it starts at this station, so it boards empty.",
       "extractionState" : "manual",
@@ -303,6 +321,24 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "dabar"
+          }
+        }
+      }
+    },
+    "Board.OpenLineHint" : {
+      "comment" : "VoiceOver hint on a serving line button in a station board's Changes section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this line."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atidaro šią liniją."
           }
         }
       }
