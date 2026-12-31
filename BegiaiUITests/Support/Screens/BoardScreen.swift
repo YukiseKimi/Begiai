@@ -40,6 +40,37 @@ struct BoardScreen {
         return destination
     }
 
+    /// Scrolls until the Changes section is visible, asserts at least two serving lines, taps the
+    /// first hittable line button (excluding `currentLine` if given), and returns its line name.
+    @discardableResult
+    func openChangeLine(excluding currentLine: String? = nil, file: StaticString = #filePath, line: UInt = #line) -> String {
+        let lines = journey.app.descendants(matching: .any).matching(identifier: A11yID.Board.changeLine)
+        let boardScroll = journey.app.scrollViews.containing(.any, identifier: A11yID.Board.row).firstMatch
+        let pick = {
+            lines.allElementsBoundByIndex.first { element in
+                guard element.isHittable else { return false }
+                return currentLine.map { element.label != $0 } ?? true
+            }
+        }
+        for _ in 0..<6 where pick() == nil {
+            let targetScroll = boardScroll.exists ? boardScroll : journey.app.scrollViews.firstMatch
+            if targetScroll.exists { targetScroll.swipeUp() }
+        }
+        journey.wait(for: lines.firstMatch, "a serving line in Changes", on: "Board", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(
+            lines.count, 2, "Board: expected at least 2 serving lines in Changes, got \(lines.count)",
+            file: file, line: line)
+        guard let target = pick() else {
+            XCTFail(
+                "Board: no hittable Change line button found (labels: \(lines.allElementsBoundByIndex.map(\.label)))",
+                file: file, line: line)
+            return ""
+        }
+        let name = target.label
+        target.tap()
+        return name
+    }
+
     /// Each departure within the hour says its minutes from now, and no later one does.
     /// `now` is the sealed time in Vilnius, as hours and minutes.
     /// With `busy`, at least one train leaves within the hour.

@@ -41,6 +41,7 @@ enum A11yID {
         static let back = "board.back"
         static let row = "board.row"
         static let star = "board.star"
+        static let changeLine = "board.changeLine"
     }
 
     enum LineDetail {
@@ -140,6 +141,9 @@ enum A11yID {
         Entry(id: Board.back, element: "the Lines button on a station board, or its Close button in a sheet", screen: "Board"),
         Entry(id: Board.row, element: "each departure on a station board", screen: "Board"),
         Entry(id: Board.star, element: "the star button of a station board", screen: "Board"),
+        Entry(
+            id: Board.changeLine, element: "each serving line button in the Changes section of an interchange station board",
+            screen: "Board"),
         Entry(id: LineDetail.title, element: "the line name on a line detail page", screen: "Line Detail"),
         Entry(id: LineDetail.back, element: "the Lines button on a line detail page", screen: "Line Detail"),
         Entry(id: LineDetail.star, element: "the star button on a line detail page", screen: "Line Detail"),

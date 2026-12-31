@@ -39,6 +39,7 @@ Generated from `Begiai/A11yID.swift` by `script/test.sh a11y`. Do not edit.
 | `board.back` | the Lines button on a station board, or its Close button in a sheet | Board |
 | `board.row` | each departure on a station board | Board |
 | `board.star` | the star button of a station board | Board |
+| `board.changeLine` | each serving line button in the Changes section of an interchange station board | Board |
 | `lineDetail.title` | the line name on a line detail page | Line Detail |
 | `lineDetail.back` | the Lines button on a line detail page | Line Detail |
 | `lineDetail.star` | the star button on a line detail page | Line Detail |

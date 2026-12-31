@@ -1,9 +1,10 @@
 import BegiaiKit
 import SwiftUI
 
-/// An open station's board: its next departures, for the map's panel and the Line Diagram's
-/// sheet, each with `StationHeader` above it. The map's panel lays out a header, which drags to
-/// resize it, apart from a content area, which scrolls; so the header and the board are two views.
+/// An open station's board: its next departures and, at interchange stations, the serving lines
+/// below it, for the map's panel and the Line Diagram's sheet, each with `StationHeader` above it.
+/// The map's panel lays out a header, which drags to resize it, apart from a content area, which
+/// scrolls; so the header and the board are two views.
 struct StationBoard: View {
     let engine: MotionEngine
     let station: Int
@@ -11,16 +12,114 @@ struct StationBoard: View {
     /// Optional fixed-anchor timeline tick; when provided, `onChange` keys on `tick` instead of
     /// `now` so redraws never trigger another fetch.
     var tick: Date?
+    /// Optional line-selection callback for hosts outside the Map panel (such as `DiagramSheet`).
+    /// When nil, tapping a line opens it via `MapPanelRouter`.
+    var onSelectLine: ((Int) -> Void)?
     /// The next departures, the same array while they stay the same, so the board compares
     /// them cheaply each second.
     @State private var departures: [Departure] = []
 
+    private var servingLines: [StationChangeLine] {
+        guard engine.linesByStation.indices.contains(station) else { return [] }
+        let timetableLines = engine.timetable.lines
+        return engine.linesByStation[station].compactMap { line in
+            guard timetableLines.indices.contains(line) else { return nil }
+            return StationChangeLine(id: line, name: timetableLines[line].name)
+        }
+    }
+
     var body: some View {
-        LEDBoard(departures: departures, now: now)
-            .onChange(of: BoardMoment(station: station, tick: tick ?? now), initial: true) {
-                let latest = engine.departures(from: station, at: now)
-                if latest != departures { departures = latest }
+        let lines = servingLines
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                LEDBoard(departures: departures, now: now)
+                if lines.count >= 2 {
+                    StationChangesSection(lines: lines, onSelectLine: onSelectLine)
+                }
             }
+            .padding(.bottom, 12)
+        }
+        .onChange(of: BoardMoment(station: station, tick: tick ?? now), initial: true) {
+            let latest = engine.departures(from: station, at: now)
+            if latest != departures { departures = latest }
+        }
+    }
+}
+
+private struct StationChangeLine: Identifiable, Equatable {
+    let id: Int
+    let name: String
+}
+
+/// Transfer lines serving an interchange station, shown below the LED departure board.
+private struct StationChangesSection: View {
+    let lines: [StationChangeLine]
+    let onSelectLine: ((Int) -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(.boardChanges)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.quietText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 8) {
+                ForEach(lines) { line in
+                    ChangeLineButton(line: line, onSelectLine: onSelectLine)
+                }
+            }
+        }
+        .padding(.horizontal)
+    }
+}
+
+private struct ChangeLineButton: View {
+    let line: StationChangeLine
+    let onSelectLine: ((Int) -> Void)?
+    @Environment(\.linePalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.mapPanelRouter) private var mapPanelRouter
+
+    var body: some View {
+        Button {
+            if let onSelectLine {
+                onSelectLine(line.id)
+            } else {
+                mapPanelRouter?.openLine(line.id)
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Text(verbatim: line.name)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.quietText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.leading, 14)
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(palette.color(forLine: line.id))
+                    .frame(width: 4)
+                    .padding(.vertical, 2)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: line.name))
+        .accessibilityHint(Text(.boardOpenLineHint))
+        .accessibilityIdentifier(A11yID.Board.changeLine)
     }
 }
 
