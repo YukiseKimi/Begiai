@@ -10,6 +10,11 @@ struct LineDiagramTab: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Kept above the size-class branch so folding/unfolding iPhone Duo preserves the diagram state.
     @State private var diagramState = LineDiagramState()
+    /// Stable router for selecting a transfer line from an open station sheet or column without
+    /// forwarding closures or mutating the presenting sheet binding directly.
+    @State private var lineRouter = StationLineRouter()
+    @SceneStorage(ChosenLine.key) private var sceneChosenName = ""
+    @AppStorage(ChosenLine.key) private var persistedChosenName = ""
 
     var body: some View {
         if let engine = store.engine {
@@ -21,8 +26,11 @@ struct LineDiagramTab: View {
                         insets in
                         // The diagram stops at its safe area, short of the tab strip on the right
                         // of the open Duo held wide, so the inset is from that safe area's edge.
-                        LineDiagramPage(store: store, state: diagramState, selection: $selection, tapCloses: selection != nil)
-                            .safeAreaPadding(.trailing, insets.trailing)
+                        LineDiagramPage(
+                            store: store, state: diagramState, selection: $selection, tapCloses: selection != nil,
+                            sceneChosenName: $sceneChosenName, persistedChosenName: $persistedChosenName
+                        )
+                        .safeAreaPadding(.trailing, insets.trailing)
                     } panel: {
                         if let station = selection {
                             DiagramSheet(engine: engine, station: station)
@@ -33,7 +41,9 @@ struct LineDiagramTab: View {
                         }
                     }
                 } else {
-                    LineDiagramPage(store: store, state: diagramState, selection: $selection, tapCloses: false)
+                    LineDiagramPage(
+                        store: store, state: diagramState, selection: $selection, tapCloses: false,
+                        sceneChosenName: $sceneChosenName, persistedChosenName: $persistedChosenName)
                 }
             }
             // The sheet holds the page only on a narrow screen: a fold or an unfold moves the page
@@ -41,6 +51,15 @@ struct LineDiagramTab: View {
             .sheet(item: $selection[shownIf: !inColumn].asStationSheet) { item in
                 DiagramSheetContent(engine: engine, station: item.id)
                     .presentationDetents([.medium, .large])
+            }
+            .environment(\.stationLineRouter, lineRouter)
+            .onChange(of: store.revision, initial: true) {
+                lineRouter.onSelectLine = { line in
+                    guard let current = store.engine, current.timetable.lines.indices.contains(line) else { return }
+                    let name = current.timetable.lines[line].name
+                    sceneChosenName = name
+                    persistedChosenName = name
+                }
             }
         } else {
             TimetableUnavailable(state: store.state)
@@ -114,9 +133,9 @@ private struct LineDiagramPage: View {
     /// True where a tap away from the trains and stations closes the open page: in the column,
     /// as a tap on the map closes the map's page. A sheet closes on such a tap by itself.
     let tapCloses: Bool
+    @Binding var sceneChosenName: String
+    @Binding var persistedChosenName: String
     @Environment(\.timeSource) private var time
-    @SceneStorage(ChosenLine.key) private var sceneChosenName = ""
-    @AppStorage(ChosenLine.key) private var persistedChosenName = ""
     @Query private var stars: [Star]
     /// The line whose name VoiceOver is on: after a swipe up or down on the name, it goes to the
     /// new line's name, as the old page is hidden from VoiceOver.

@@ -5,5 +5,6 @@ import WidgetKit
 struct BegiaiWidgets: WidgetBundle {
     var body: some Widget {
         FollowedTrainActivity()
+        StarredStationWidget()
     }
 }

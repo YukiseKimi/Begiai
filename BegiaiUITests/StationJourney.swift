@@ -86,4 +86,31 @@ final class StationJourney: JourneyCase {
             journey.element(A11yID.Train.follow).exists,
             "Train: a future departure should not show the Follow button before it runs")
     }
+
+    @MainActor
+    func testAnInterchangeStationShowsChangesAndOpensThatLine() {
+        let journey = JourneyApp()
+        journey.launch(.map)
+
+        MapScreen(journey: journey).searchStation("vilnius", expect: ["Vilnius"])
+        let board = BoardScreen(journey: journey)
+        board.expectBoard(of: "Vilnius")
+        let mapLine = board.openChangeLine()
+        let detail = LineDetailScreen(journey: journey)
+        detail.expectLine(mapLine)
+
+        let diagram = LineDiagramScreen(journey: journey)
+        diagram.open()
+        let beforeLine = diagram.lineName
+        let station = diagram.openAStation()
+        board.expectBoard(of: station)
+        let diagramLine = board.openChangeLine(excluding: beforeLine)
+        diagram.expectTheSheetClosed()
+        let title = journey.element(A11yID.LineDiagram.page)
+        let switched = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", diagramLine), object: title)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [switched], timeout: 5), .completed,
+            "Line Diagram: tapping \(diagramLine) in Changes left the diagram on \(title.label)")
+    }
 }

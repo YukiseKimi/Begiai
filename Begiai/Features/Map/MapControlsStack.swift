@@ -111,6 +111,7 @@ private struct FitLithuaniaButton: View {
         Button {
             following = nil
             canvas.setPitch(MapPerspective.flatPitch)
+            canvas.invalidateStationObstacles()
             withAnimation(reduceMotion ? nil : .default) {
                 position = .region(.lithuania)
             }

@@ -48,29 +48,28 @@ struct LEDBoard: View {
                 departure: departure, minutes: departure.time.minutes(after: now), opensTomorrow: departure.id == firstTomorrow,
                 showsStartsHere: !everyTrainStartsHere && departure.startsHere)
         }
-        // At most eight departures (the engine's limit), so a plain stack holds them.
-        ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                if departures.isEmpty {
-                    Text(.boardNone)
-                        .foregroundStyle(Self.amber)
-                }
-                if everyTrainStartsHere {
-                    StartsHereLabel(text: .boardEveryTrainStartsHere)
-                        .padding(.bottom, 4)
-                }
-                ForEach(lines) { line in
-                    BoardEntry(line: line)
-                }
+        // At most eight departures (the engine's limit), so a plain stack holds them; `StationBoard`
+        // hosts the vertical scroll view shared with the Changes section below.
+        VStack(alignment: .leading, spacing: 4) {
+            if departures.isEmpty {
+                Text(.boardNone)
+                    .foregroundStyle(Self.amber)
             }
-            .font(.system(.callout, design: .monospaced).weight(.medium))
-            .foregroundStyle(Self.amber)
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(red: 0.04, green: 0.06, blue: 0.09), in: .rect(cornerRadius: 12))
-            .environment(\.colorScheme, .dark)
-            .padding(.horizontal)
+            if everyTrainStartsHere {
+                StartsHereLabel(text: .boardEveryTrainStartsHere)
+                    .padding(.bottom, 4)
+            }
+            ForEach(lines) { line in
+                BoardEntry(line: line)
+            }
         }
+        .font(.system(.callout, design: .monospaced).weight(.medium))
+        .foregroundStyle(Self.amber)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(red: 0.04, green: 0.06, blue: 0.09), in: .rect(cornerRadius: 12))
+        .environment(\.colorScheme, .dark)
+        .padding(.horizontal)
     }
 }
 

@@ -14,6 +14,17 @@ enum PageClose {
     case selection(Binding<PageSelection?>)
     case station(Binding<Int?>)
     case dismiss(DismissAction)
+
+    func callAsFunction() {
+        switch self {
+        case .selection(let selection):
+            selection.wrappedValue = nil
+        case .station(let station):
+            station.wrappedValue = nil
+        case .dismiss(let dismiss):
+            dismiss()
+        }
+    }
 }
 
 extension EnvironmentValues {

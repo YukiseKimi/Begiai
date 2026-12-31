@@ -81,11 +81,10 @@ public final class TimetableStore {
     /// `stillIdle` is asked just before the swap: when it says no, the loaded timetable stays
     /// and the saved copy waits for the next call.
     public func adoptPending(stillIdle: @MainActor () -> Bool = { true }) async {
-        guard !isAdopting, state == .ready, let feed, let loaded = timetable?.feedDate,
-            let url = await feed.pending(newerThan: loaded)
-        else { return }
+        guard !isAdopting, state == .ready, let feed, let loaded = timetable?.feedDate else { return }
         isAdopting = true
         defer { isAdopting = false }
+        guard let url = await feed.pending(newerThan: loaded) else { return }
         do {
             let decoded = try await Self.decode(url)
             guard let current = self.timetable?.feedDate, decoded.timetable.feedDate > current, stillIdle() else { return }

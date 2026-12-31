@@ -1,0 +1,116 @@
+# Nightly smoke UI journeys on a single booted iPhone simulator.
+# Runs the 4 core journeys (LaunchJourney, StationJourney, TrainJourney, StarJourney)
+# overnight off-peak rather than blocking PR merges with the full 44-journey matrix.
+name: Nightly UI Smoke Journeys
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      journeys:
+        description: 'Space-separated journey selectors (e.g. LaunchJourney StationJourney)'
+        required: false
+        default: 'LaunchJourney StationJourney TrainJourney StarJourney'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-journeys
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  smoke:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show the toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Make sure timeout exists
+        # script/test.sh calls timeout; the GNU one comes with coreutils.
+        run: |
+          if ! command -v timeout > /dev/null; then
+            brew list coreutils > /dev/null 2>&1 || brew install coreutils
+            mkdir -p "$RUNNER_TEMP/bin"
+            ln -sf "$(brew --prefix coreutils)/bin/gtimeout" "$RUNNER_TEMP/bin/timeout"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Boot a single iPhone simulator
+        run: |
+          UDID=$(python3 - <<'PY'
+          import json, re, subprocess, sys
+
+          data = json.loads(subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "-j"], text=True
+          ))
+          candidates = []
+          for runtime_key, devices in data.get("devices", {}).items():
+              m = re.search(r"iOS[- ](\d+)[-.](\d+)(?:[-.](\d+))?", runtime_key)
+              if not m:
+                  continue
+              version = tuple(int(g or 0) for g in m.groups())
+              for device in devices:
+                  if not device.get("isAvailable", True):
+                      continue
+                  name = device.get("name", "")
+                  if not name.startswith("iPhone"):
+                      continue
+                  if name == "iPhone 17 Pro":
+                      tier = 3
+                  elif "Duo" not in name:
+                      tier = 2
+                  else:
+                      tier = 1
+                  candidates.append((version, tier, name, device["udid"]))
+
+          if not candidates:
+              sys.exit("No available iPhone simulator found")
+          candidates.sort(reverse=True)
+          best = candidates[0]
+          print(f"Selected simulator: {best[2]} (iOS {best[0][0]}.{best[0][1]}) {best[3]}", file=sys.stderr)
+          print(best[3])
+          PY
+          )
+          xcrun simctl boot "$UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$UDID" -b
+          echo "BEGIAI_SIM=$UDID" >> "$GITHUB_ENV"
+
+      - name: Run smoke UI journeys
+        env:
+          JOURNEYS: ${{ inputs.journeys || 'LaunchJourney StationJourney TrainJourney StarJourney' }}
+        run: |
+          read -r -a selectors <<< "$JOURNEYS"
+          for selector in "${selectors[@]}"; do
+            if [[ ! "$selector" =~ ^[A-Za-z0-9_/]+$ ]]; then
+              echo "Invalid journey selector: $selector" >&2
+              exit 2
+            fi
+          done
+          script/test.sh journey "${selectors[@]}"
+
+      - name: Show journey logs when a test fails
+        if: failure()
+        run: |
+          for log in "$HOME"/Library/Caches/Begiai/*/runs/journey-*.log; do
+            [ -e "$log" ] || continue
+            echo "== $log"
+            tail -n 150 "$log"
+          done
+
+      - name: Shut down simulator
+        if: always()
+        run: |
+          if [ -n "${BEGIAI_SIM:-}" ]; then
+            xcrun simctl shutdown "$BEGIAI_SIM" 2>/dev/null || true
+          fi

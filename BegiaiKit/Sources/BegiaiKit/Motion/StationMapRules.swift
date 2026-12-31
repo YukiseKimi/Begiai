@@ -4,6 +4,114 @@ import CoreGraphics
 public enum StationMapRules {
     /// Vertical clearance in points between a station marker's dot edge and its label.
     public static let labelGap: CGFloat = 4
+    /// Screen-space margin in points outside the viewport still considered for label obstacles.
+    public static let obstacleSightPadding: CGFloat = 100
+
+    /// Immutable camera and layout snapshot identifying cached static station obstacles on screen.
+    /// Any change in camera pose, viewport size, timetable revision, zoom tier, station selection,
+    /// or Dynamic Type invalidates the cache.
+    public struct ObstacleCacheKey: Equatable, Sendable {
+        public let centerLatitude: Double
+        public let centerLongitude: Double
+        public let distance: Double
+        public let heading: Double
+        public let pitch: Double
+        public let mapSize: CGSize
+        public let revision: Int
+        public let cityZoom: Bool
+        public let selectedStation: Int?
+        public let dynamicTypeToken: Int
+
+        public init(
+            centerLatitude: Double,
+            centerLongitude: Double,
+            distance: Double,
+            heading: Double,
+            pitch: Double,
+            mapSize: CGSize,
+            revision: Int,
+            cityZoom: Bool,
+            selectedStation: Int?,
+            dynamicTypeToken: Int
+        ) {
+            self.centerLatitude = centerLatitude
+            self.centerLongitude = centerLongitude
+            self.distance = distance
+            self.heading = heading
+            self.pitch = pitch
+            self.mapSize = mapSize
+            self.revision = revision
+            self.cityZoom = cityZoom
+            self.selectedStation = selectedStation
+            self.dynamicTypeToken = dynamicTypeToken
+        }
+    }
+
+    /// Projected screen-space geometry of a station label used to build its obstacle rectangle.
+    public struct LabelGeometry: Equatable, Sendable {
+        public let centre: CGPoint
+        public let textSize: CGSize
+        public let dotRadius: CGFloat
+
+        public init(centre: CGPoint, textSize: CGSize, dotRadius: CGFloat) {
+            self.centre = centre
+            self.textSize = textSize
+            self.dotRadius = dotRadius
+        }
+    }
+
+    /// Cached static station tap targets and station label obstacles stamped with the camera
+    /// and layout snapshot that produced them.
+    public struct StaticObstacleCache: Equatable, Sendable {
+        public let key: ObstacleCacheKey
+        public let obstacles: [CGRect]
+        public let usedLiveProjection: Bool
+
+        public init(key: ObstacleCacheKey, obstacles: [CGRect], usedLiveProjection: Bool) {
+            self.key = key
+            self.obstacles = obstacles
+            self.usedLiveProjection = usedLiveProjection
+        }
+
+        /// Returns cached obstacles only when projected from live MapKit coordinates (never the
+        /// first-frame linear fallback) and matching the exact current camera and layout snapshot.
+        public func obstacles(for currentKey: ObstacleCacheKey) -> [CGRect]? {
+            guard usedLiveProjection, key == currentKey else { return nil }
+            return obstacles
+        }
+    }
+
+    /// Viewport rectangle expanded by `obstacleSightPadding` used when filtering static and dynamic
+    /// label-placement obstacles.
+    public static func obstacleSight(for mapSize: CGSize) -> CGRect {
+        CGRect(origin: .zero, size: mapSize).insetBy(dx: -obstacleSightPadding, dy: -obstacleSightPadding)
+    }
+
+    /// Builds screen-space obstacle rectangles for station tap targets and visible station labels
+    /// whose projected centres lie inside `sight`.
+    public static func staticObstacles(
+        stationCentres: [CGPoint],
+        stationTapSize: CGFloat,
+        labels: [LabelGeometry],
+        in sight: CGRect
+    ) -> [CGRect] {
+        let tapSide = max(stationTapSize, 0)
+        var rects: [CGRect] = []
+        rects.reserveCapacity(stationCentres.count + labels.count)
+        for centre in stationCentres where sight.contains(centre) {
+            rects.append(
+                CGRect(
+                    x: centre.x - tapSide / 2,
+                    y: centre.y - tapSide / 2,
+                    width: tapSide,
+                    height: tapSide
+                ))
+        }
+        for label in labels where sight.contains(label.centre) {
+            rects.append(labelObstacle(centre: label.centre, textSize: label.textSize, dotRadius: label.dotRadius))
+        }
+        return rects
+    }
 
     /// Visual radius in points of a station marker for its interchange hub and selection state.
     public static func dotRadius(interchange: Bool, chosen: Bool) -> CGFloat {

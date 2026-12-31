@@ -13,6 +13,10 @@ final class MapCanvasState {
     @ObservationIgnored var cameraCenter = MKCoordinateRegion.lithuania.center
     @ObservationIgnored var cameraDistance = 400_000.0
     @ObservationIgnored var cameraPitch = MapPerspective.flatPitch
+    /// Exact unquantized heading from the latest camera settle, used to validate cached projections.
+    @ObservationIgnored var cameraRawHeading = 0.0
+    /// True once MapKit has reported at least one real settled camera (not the initial default).
+    @ObservationIgnored var hasSettledCamera = false
     /// Only flips on real 2D↔3D transitions so `.mapStyle` and controls stay idle during normal pans.
     private(set) var is3D = false
     /// Quantized heading observed by train markers; only mutates when map rotation moves noticeably.
@@ -34,6 +38,9 @@ final class MapCanvasState {
     var labelSizes: [String: CGSize] = [:]
     /// The side each label had on the last frame. Not observed: the map writes it as it draws.
     @ObservationIgnored var labelMemory = LabelMemory()
+    /// Static station tap targets and station label obstacles projected at the last camera settle.
+    /// Not observed: read imperatively by `TrainsLayer.labelSides` at 30 FPS.
+    @ObservationIgnored var stationObstacleCache: StationMapRules.StaticObstacleCache?
     fileprivate var visibleStations: [VisibleStation] = []
     fileprivate var visibleStationLabels: [VisibleStationLabel] = []
 
@@ -43,12 +50,45 @@ final class MapCanvasState {
     }
 
     func updateHeading(_ heading: Double) {
+        cameraRawHeading = heading
         let delta = abs((heading - cameraHeading + 540).truncatingRemainder(dividingBy: 360) - 180)
         if delta >= 0.5 { cameraHeading = heading }
     }
 
     func recordLabelSize(_ size: CGSize, for destination: String) {
         if labelSizes[destination] != size { labelSizes[destination] = size }
+    }
+
+    func stationObstacleCacheKey(
+        revision: Int,
+        cityZoom: Bool,
+        selection: PageSelection?,
+        dynamicTypeSize: DynamicTypeSize
+    ) -> StationMapRules.ObstacleCacheKey {
+        let selectedStation: Int? =
+            if case .station(let station) = selection { station } else { nil }
+        return StationMapRules.ObstacleCacheKey(
+            centerLatitude: cameraCenter.latitude,
+            centerLongitude: cameraCenter.longitude,
+            distance: cameraDistance,
+            heading: cameraRawHeading,
+            pitch: cameraPitch,
+            mapSize: mapSize,
+            revision: revision,
+            cityZoom: cityZoom,
+            selectedStation: selectedStation,
+            dynamicTypeToken: dynamicTypeSize.cacheToken
+        )
+    }
+
+    func invalidateStationObstacles() {
+        stationObstacleCache = nil
+    }
+}
+
+extension DynamicTypeSize {
+    fileprivate var cacheToken: Int {
+        Self.allCases.firstIndex(of: self) ?? 0
     }
 }
 
@@ -176,12 +216,16 @@ struct TrainsMap: View {
             )
             .mapControls {}
             .accessibilityIdentifier(A11yID.Map.page)
+            .onMapCameraChange(frequency: .continuous) { _ in
+                canvas.invalidateStationObstacles()
+            }
             .onMapCameraChange { context in
                 trains.look(at: context.region, distance: context.camera.distance)
                 canvas.cameraCenter = context.camera.centerCoordinate
                 canvas.updateHeading(context.camera.heading)
                 canvas.cameraDistance = context.camera.distance
                 canvas.setPitch(context.camera.pitch)
+                canvas.hasSettledCamera = true
                 measureScale(with: proxy)
             }
             .onGeometryChange(for: CGSize.self) {
@@ -229,8 +273,11 @@ struct TrainsMap: View {
         .onChange(of: selection) { _, selection in
             if let following, selection != .train(following) { self.following = nil }
         }
-        .onChange(of: panelRouter.cameraFocus) { _, request in
+        .onChange(of: panelRouter.cameraFocus, initial: true) { _, request in
             applyCameraFocus(request)
+        }
+        .onChange(of: position) {
+            canvas.invalidateStationObstacles()
         }
         .onChange(of: position.positionedByUser) { _, byUser in
             if byUser { following = nil }
@@ -314,12 +361,14 @@ struct TrainsMap: View {
             guard let box = MapBounds.box(forLine: line, in: timetable) else { return }
             following = nil
             canvas.setPitch(MapPerspective.flatPitch)
+            canvas.invalidateStationObstacles()
             withAnimation(reduceMotion ? nil : .default) {
                 position = .region(MKCoordinateRegion(box))
             }
         case .station(let station):
             guard timetable.stations.indices.contains(station) else { return }
             following = nil
+            canvas.invalidateStationObstacles()
             let camera = MapCamera(
                 centerCoordinate: timetable.stations[station].coordinate.location,
                 distance: min(canvas.cameraDistance, MapBounds.stationCameraDistance),
@@ -384,6 +433,7 @@ struct TrainsMap: View {
         guard let timetable = store.timetable else {
             if !canvas.visibleStations.isEmpty { canvas.visibleStations = [] }
             if !canvas.visibleStationLabels.isEmpty { canvas.visibleStationLabels = [] }
+            canvas.invalidateStationObstacles()
             return
         }
         let region = trains.region ?? .lithuania
@@ -412,7 +462,8 @@ struct TrainsMap: View {
         }
         if canvas.visibleStations != visible { canvas.visibleStations = visible }
 
-        let projected = projectStations(visible, in: region, with: proxy)
+        let projection = projectStations(visible, in: region, with: proxy)
+        let projected = projection.points
         let sight = CGRect(origin: .zero, size: canvas.mapSize).insetBy(dx: -120, dy: -120)
         let callsPerStation = store.engine?.callsPerStation
 
@@ -478,21 +529,57 @@ struct TrainsMap: View {
             )
         }
         if canvas.visibleStationLabels != nextLabels { canvas.visibleStationLabels = nextLabels }
+
+        if cityZoom {
+            let obstacleSight = StationMapRules.obstacleSight(for: canvas.mapSize)
+            let stationCentres = visible.compactMap { projected[$0.index] }
+            let labelGeometries = nextLabels.compactMap { label in
+                projected[label.index].map {
+                    StationMapRules.LabelGeometry(centre: $0, textSize: label.size, dotRadius: label.dotRadius)
+                }
+            }
+            let staticObstacles = StationMapRules.staticObstacles(
+                stationCentres: stationCentres,
+                stationTapSize: StationMarker.cityTapSize,
+                labels: labelGeometries,
+                in: obstacleSight
+            )
+            let cacheKey = canvas.stationObstacleCacheKey(
+                revision: store.revision,
+                cityZoom: true,
+                selection: selection,
+                dynamicTypeSize: dynamicTypeSize
+            )
+            canvas.stationObstacleCache = StationMapRules.StaticObstacleCache(
+                key: cacheKey,
+                obstacles: staticObstacles,
+                usedLiveProjection: projection.usedLiveProjection && canvas.hasSettledCamera
+            )
+        } else {
+            canvas.invalidateStationObstacles()
+        }
+    }
+
+    private struct ProjectedStations {
+        let points: [Int: CGPoint]
+        /// True when points came from MapKit's live `MapProxy.convert` (or there were no stations
+        /// to project), false when the first-frame linear region fallback was used.
+        let usedLiveProjection: Bool
     }
 
     private func projectStations(
         _ stations: [VisibleStation],
         in region: MKCoordinateRegion,
         with proxy: MapProxy
-    ) -> [Int: CGPoint] {
+    ) -> ProjectedStations {
         var points: [Int: CGPoint] = Dictionary(minimumCapacity: stations.count)
         for item in stations {
             if let point = proxy.convert(item.station.coordinate.location, to: .local) {
                 points[item.index] = point
             }
         }
-        guard points.isEmpty, region.span.latitudeDelta > 0, region.span.longitudeDelta > 0 else {
-            return points
+        guard points.isEmpty, !stations.isEmpty, region.span.latitudeDelta > 0, region.span.longitudeDelta > 0 else {
+            return ProjectedStations(points: points, usedLiveProjection: !points.isEmpty || stations.isEmpty)
         }
         // Fallback when MapKit's proxy has not yet laid out its projection on the first frame.
         let width = canvas.mapSize.width
@@ -502,7 +589,7 @@ struct TrainsMap: View {
             let dy = (region.center.latitude - item.station.coordinate.latitude) / region.span.latitudeDelta
             points[item.index] = CGPoint(x: width / 2 + dx * width, y: height / 2 + dy * height)
         }
-        return points
+        return ProjectedStations(points: points, usedLiveProjection: false)
     }
 }
 
@@ -522,10 +609,18 @@ private struct FollowedCameraTracker: ViewModifier {
         content
             .onChange(of: followed?.coordinate, initial: true) { _, coordinate in
                 guard let coordinate else { return }
+                let targetDistance =
+                    following == keepsZoomFor ? canvas.cameraDistance : min(canvas.cameraDistance, 25_000)
+                if coordinate.latitude != canvas.cameraCenter.latitude
+                    || coordinate.longitude != canvas.cameraCenter.longitude
+                    || targetDistance != canvas.cameraDistance
+                {
+                    canvas.invalidateStationObstacles()
+                }
                 position = .camera(
                     MapCamera(
                         centerCoordinate: coordinate.location,
-                        distance: following == keepsZoomFor ? canvas.cameraDistance : min(canvas.cameraDistance, 25_000),
+                        distance: targetDistance,
                         heading: canvas.cameraHeading,
                         pitch: canvas.cameraPitch))
             }
@@ -623,6 +718,7 @@ private struct TrainsLayer: MapContent {
     let open: MapOpener
     @Environment(\.linePalette) private var palette
     @Environment(\.markerStyle) private var markerStyle
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some MapContent {
         let cityZoom = trains.cityZoom
@@ -689,7 +785,7 @@ private struct TrainsLayer: MapContent {
         guard let first = markers.first, proxy.convert(first.coordinate.location, to: .local) != nil else {
             return canvas.labelMemory.sides
         }
-        let sight = CGRect(origin: .zero, size: canvas.mapSize).insetBy(dx: -100, dy: -100)
+        let sight = StationMapRules.obstacleSight(for: canvas.mapSize)
         let point = { (coordinate: Coordinate) in proxy.convert(coordinate.location, to: .local).flatMap { sight.contains($0) ? $0 : nil } }
         let square = { (centre: CGPoint, side: CGFloat) in CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
         }
@@ -697,15 +793,30 @@ private struct TrainsLayer: MapContent {
         let trainFrames = markers.compactMap { marker in
             point(marker.coordinate).map { square($0, TrainCapsule.size * scale * (marker.id == chosen ? 1.3 : 1)) }
         }
-        let stationLabelFrames = canvas.visibleStationLabels.compactMap { label in
-            point(label.coordinate).map { centre in
-                StationMapRules.labelObstacle(centre: centre, textSize: label.size, dotRadius: label.dotRadius)
+        let cacheKey = canvas.stationObstacleCacheKey(
+            revision: store.revision,
+            cityZoom: true,
+            selection: selection,
+            dynamicTypeSize: dynamicTypeSize
+        )
+        let staticStationObstacles: [CGRect]
+        if let cached = canvas.stationObstacleCache?.obstacles(for: cacheKey) {
+            staticStationObstacles = cached
+        } else {
+            let stationCentres = canvas.visibleStations.compactMap { point($0.station.coordinate) }
+            let stationLabels = canvas.visibleStationLabels.compactMap { label in
+                point(label.coordinate).map {
+                    StationMapRules.LabelGeometry(centre: $0, textSize: label.size, dotRadius: label.dotRadius)
+                }
             }
+            staticStationObstacles = StationMapRules.staticObstacles(
+                stationCentres: stationCentres,
+                stationTapSize: StationMarker.cityTapSize,
+                labels: stationLabels,
+                in: sight
+            )
         }
-        var obstacles =
-            trainFrames
-            + canvas.visibleStations.compactMap { point($0.station.coordinate) }.map { square($0, StationMarker.cityTapSize) }
-            + stationLabelFrames
+        var obstacles = trainFrames + staticStationObstacles
         // The “Vievis” chip over a chosen train that stands at a station: its annotation hangs
         // above the station, about 120 points wide.
         if let chosen = markers.first(where: { $0.id == chosen }), let station = chosen.look.standingAt,
