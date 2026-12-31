@@ -88,32 +88,26 @@ private struct ChangeLineButton: View {
                 mapPanelRouter?.openLine(line.id)
             }
         } label: {
-            HStack(spacing: 10) {
-                Text(verbatim: line.name)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.quietText)
-                    .accessibilityHidden(true)
-            }
-            .padding(.leading, 14)
-            .overlay(alignment: .leading) {
-                Capsule()
-                    .fill(palette.color(forLine: line.id))
-                    .frame(width: 4)
-                    .padding(.vertical, 2)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 12))
-            .contentShape(.rect)
+            Text(verbatim: line.name)
+                .font(.body.weight(.medium))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(palette.color(forLine: line.id))
+                        .frame(width: 4)
+                        .padding(.vertical, 2)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
