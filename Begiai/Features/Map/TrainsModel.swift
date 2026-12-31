@@ -22,17 +22,16 @@ final class TrainsModel {
         }
     }
 
-    /// The frame intervals the map can use, shortest first.
-    private static let frames = TrainsPacing.frames
+    @ObservationIgnored private var state = TrainsSettleState()
 
-    // Read through `moving(for:)` and `settled(for:)`, so no view pairs these trains with a
-    // timetable they did not come from.
+    // Read through `moving(for:)`, `settled(for:)`, and `chosen(for:)`, so no view pairs these
+    // trains with a timetable they did not come from, while keeping per-property `@Observable`
+    // granularity between frame-rate and settle-rate updates.
     private var moving: [TrainState] = []
     private var settled: [TrainState] = []
     /// The train whose page is open, in `moving`: found once each frame, so the map's camera
     /// keys on its place without a search of the trains.
     private var chosen: TrainState?
-    private var chosenID: TrainState.ID?
     /// The store revision of the timetable that `moving` and `settled` come from: their trip
     /// numbers index that timetable and no other.
     private var revision: Int?
@@ -48,10 +47,14 @@ final class TrainsModel {
     private(set) var frame = Duration.seconds(1)
 
     func look(at region: MKCoordinateRegion, distance: Double) {
-        cityZoom = TrainsPacing.isCityZoom(distance: distance)
+        state.look(
+            centerLatitude: region.center.latitude, centerLongitude: region.center.longitude,
+            latitudeDelta: region.span.latitudeDelta, longitudeDelta: region.span.longitudeDelta,
+            distance: distance)
         self.region = region
-        frame = TrainsPacing.frame(longitudeDelta: region.span.longitudeDelta, centerLatitude: region.center.latitude)
-        lookForTrains()
+        if cityZoom != state.cityZoom { cityZoom = state.cityZoom }
+        if frame != state.frame { frame = state.frame }
+        if trainInSight != state.trainInSight { trainInSight = state.trainInSight }
     }
 
     /// The trains of this frame, from the timetable of `revision`: none until the trains of a
@@ -68,12 +71,9 @@ final class TrainsModel {
 
     /// Opens the page of this train, or of none: from now on each frame finds it.
     func choose(_ id: TrainState.ID?) {
-        chosenID = id
-        findChosen()
-    }
-
-    private func findChosen() {
-        chosen = chosenID.flatMap { id in moving.first { $0.id == id } }
+        state.choose(id)
+        let updatedChosen = state.revision.flatMap { state.chosen(for: $0) }
+        if chosen != updatedChosen { chosen = updatedChosen }
     }
 
     /// The trains of this second, from the timetable of `revision`: none until the trains of a
@@ -88,9 +88,11 @@ final class TrainsModel {
         var lastSettled: ContinuousClock.Instant?
         repeat {
             let tick = clock.now
-            if update(engine: engine, revision: revision, at: time.now, tick: tick, lastSettled: lastSettled) {
-                lastSettled = tick
-            }
+            let elapsed = lastSettled.map { tick - $0 }
+            let didSettle = state.update(
+                engine: engine, revision: revision, at: time.now, realElapsedSinceLastSettle: elapsed)
+            syncFrame(revision: revision, settled: didSettle)
+            if didSettle { lastSettled = tick }
             guard let interval = pace.interval else { return }
             next = max(next.advanced(by: interval), clock.now)
             try? await clock.sleep(until: next)
@@ -100,51 +102,23 @@ final class TrainsModel {
     /// Updates moving markers, settled trains, clock, standing stations, and sight immediately
     /// without restarting the async update loop, keeping interactive scrubber drags smooth.
     func snap(engine: MotionEngine, revision: Int, at date: Date) {
-        moving = engine.trains(at: date)
-        findChosen()
-        settle(engine: engine, revision: revision, at: date)
+        state.snap(engine: engine, revision: revision, at: date)
+        syncFrame(revision: revision, settled: true)
     }
 
-    @discardableResult
-    private func update(
-        engine: MotionEngine,
-        revision: Int,
-        at date: Date,
-        tick: ContinuousClock.Instant,
-        lastSettled: ContinuousClock.Instant?
-    ) -> Bool {
-        moving = engine.trains(at: date)
-        findChosen()
-        // A fresh run or new timetable settles at once; fast playback caps settled updates at 4 Hz
-        // while live 1× keeps settling every ~0.9 simulated seconds.
-        let isFirst = lastSettled == nil
-        let realElapsed = lastSettled.map { tick - $0 >= .milliseconds(250) } ?? true
-        let simElapsed = now.map { abs(date.timeIntervalSince($0)) >= 0.9 } ?? true
-        if isFirst || revision != self.revision || (realElapsed && simElapsed) {
-            settle(engine: engine, revision: revision, at: date)
-            return true
-        }
-        return false
-    }
-
-    private func settle(engine: MotionEngine, revision: Int, at date: Date) {
-        self.revision = revision
-        settled = moving
-        now = date
-        var hasher = Hasher()
-        for train in moving where engine.timetable.trips.indices.contains(train.trip) {
-            hasher.combine(engine.timetable.trips[train.trip].line)
-        }
-        hasher.combine(moving.count)
-        let digest = hasher.finalize()
-        if digest != settledLineDigest { settledLineDigest = digest }
-        let latestStanding = Set(moving.compactMap { engine.standingStation(of: $0) })
-        if latestStanding != standingStations { standingStations = latestStanding }
-        lookForTrains()
-    }
-
-    private func lookForTrains() {
-        trainInSight = region.map { region in settled.contains { region.holds($0.coordinate) } } ?? false
+    private func syncFrame(revision: Int, settled didSettle: Bool) {
+        let updatedMoving = state.moving(for: revision)
+        if moving != updatedMoving { moving = updatedMoving }
+        let updatedChosen = state.chosen(for: revision)
+        if chosen != updatedChosen { chosen = updatedChosen }
+        guard didSettle else { return }
+        if self.revision != state.revision { self.revision = state.revision }
+        let updatedSettled = state.settled(for: revision)
+        if settled != updatedSettled { settled = updatedSettled }
+        now = state.now
+        if settledLineDigest != state.settledLineDigest { settledLineDigest = state.settledLineDigest }
+        if standingStations != state.standingStations { standingStations = state.standingStations }
+        if trainInSight != state.trainInSight { trainInSight = state.trainInSight }
     }
 }
 

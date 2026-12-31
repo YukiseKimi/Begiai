@@ -150,7 +150,9 @@ struct MapPanelContent: View {
                         FirstTrainCard(time: first.time, origin: first.origin, destination: first.destination)
                     }
                 } else {
-                    LineList(engine: engine, now: now, settled: settled, filter: filter, stars: stars)
+                    LineList(
+                        engine: engine, now: now, settled: settled, settledLineDigest: settledLineDigest,
+                        filter: filter, stars: stars)
                 }
             }
         }
@@ -162,6 +164,7 @@ private struct LineList: View {
     let engine: MotionEngine
     let now: Date
     let settled: [TrainState]
+    let settledLineDigest: Int
     let filter: LineFilter
     let stars: [Star]
     @State private var rows: [LineRowItem] = []
@@ -174,9 +177,7 @@ private struct LineList: View {
             station.next.map { now > $0.time } ?? false
         }
         var hasher = Hasher()
-        for train in settled {
-            hasher.combine(engine.timetable.trips[train.trip].line)
-        }
+        hasher.combine(settledLineDigest)
         hasher.combine(settled.count)
         for star in stars {
             hasher.combine(star.kind)
