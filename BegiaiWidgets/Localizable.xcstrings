@@ -312,7 +312,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pasirinkite stotį arba palikite tuščią, kad rodytų pirmą žvaigždute pažymėtą stotį."
           }
         },
@@ -342,7 +342,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pasirinkti stotį"
           }
         },
@@ -372,7 +372,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Artimiausi traukinių išvykimai iš žvaigždute pažymėtos stoties pagal tvarkaraštį."
           }
         },
@@ -402,7 +402,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stoties išvykimai"
           }
         },
@@ -432,7 +432,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pažymėkite stotį žvaigždute programėlėje „Bėgiai“, kad čia matytumėte artimiausius traukinius"
           }
         },
@@ -462,7 +462,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nėra pažymėtos stoties"
           }
         },
@@ -492,7 +492,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tvarkaraštyje artimiausių traukinių nėra"
           }
         },
@@ -522,7 +522,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Dabar"
           }
         },
@@ -552,7 +552,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pagal tvarkaraštį"
           }
         },
@@ -582,7 +582,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Išvyksta iš čia"
           }
         },
@@ -612,7 +612,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stotis"
           }
         },
@@ -642,7 +642,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stotis"
           }
         },
@@ -672,7 +672,7 @@
         },
         "lt" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rytoj"
           }
         },
