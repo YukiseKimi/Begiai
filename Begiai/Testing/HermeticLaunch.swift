@@ -4,6 +4,7 @@ import SwiftData
 import os
 
 struct HermeticLaunch {
+    let isSealed: Bool
     let time: any TimeSource
     let starFolder: URL?
     /// Where `@AppStorage` keeps the app's settings: a suite of its own in a sealed launch.
@@ -29,11 +30,13 @@ struct HermeticLaunch {
             fatalError("Sealed launch: \(error)")
         }
         guard let launch else {
-            // Caches: no iCloud backup for a file that the app can download again, and if iOS
-            // clears it, the app falls back to the copy that it ships.
-            let folder = URL.cachesDirectory.appending(path: "Timetable", directoryHint: .isDirectory)
+            // Prefer the shared App Group Timetable folder so Home Screen widgets see downloaded
+            // updates offline; fall back to Caches if the container is unavailable.
+            let folder =
+                SharedWidgetStore.sharedTimetableFolder()
+                ?? URL.cachesDirectory.appending(path: SharedWidgetStore.timetableDirectoryName, directoryHint: .isDirectory)
             return HermeticLaunch(
-                time: SystemTime(), starFolder: nil, settings: .standard, feed: TimetableFeed(folder: folder),
+                isSealed: false, time: SystemTime(), starFolder: nil, settings: .standard, feed: TimetableFeed(folder: folder),
                 mayWelcome: true, timetable: nil, endsActivities: false)
         }
         let folder = FileManager.default.temporaryDirectory.appending(path: "BegiaiSealed", directoryHint: .isDirectory)
@@ -55,8 +58,8 @@ struct HermeticLaunch {
                 launch.now.map { FixedTime(now: $0) } ?? SystemTime()
             }
         return HermeticLaunch(
-            time: time, starFolder: folder, settings: settings, feed: nil, mayWelcome: launch.welcome, timetable: launch.timetable,
-            endsActivities: launch.reset)
+            isSealed: true, time: time, starFolder: folder, settings: settings, feed: nil, mayWelcome: launch.welcome,
+            timetable: launch.timetable, endsActivities: launch.reset)
     }
 
     func starContainer() -> ModelContainer {

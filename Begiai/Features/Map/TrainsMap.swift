@@ -270,7 +270,7 @@ struct TrainsMap: View {
         .onChange(of: selection) { _, selection in
             if let following, selection != .train(following) { self.following = nil }
         }
-        .onChange(of: panelRouter.cameraFocus) { _, request in
+        .onChange(of: panelRouter.cameraFocus, initial: true) { _, request in
             applyCameraFocus(request)
         }
         .onChange(of: position.positionedByUser) { _, byUser in

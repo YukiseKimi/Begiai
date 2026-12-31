@@ -21,8 +21,13 @@ struct BegiaiApp: App {
         WindowGroup {
             RootView(store: store, mayWelcome: launch.mayWelcome)
                 .environment(\.timeSource, launch.time)
+                .environment(\.widgetSyncEnabled, !launch.isSealed)
                 .environment(follower)
                 .defaultAppStorage(launch.settings)
+                .task {
+                    guard !launch.isSealed, runtime.claimWidgetSync() else { return }
+                    WidgetSync.syncStarredStations(from: stars.mainContext)
+                }
                 .task {
                     guard runtime.claimTransactionListener() else { return }
                     await TipJar.finishUnfinished()
@@ -67,6 +72,9 @@ struct BegiaiApp: App {
             log.error("The timetable feed: \(String(describing: outcome), privacy: .public)")
         } else {
             log.info("The timetable feed: \(String(describing: outcome), privacy: .public)")
+            if case .saved = outcome, !launch.isSealed {
+                WidgetSync.reloadStationWidgets()
+            }
         }
     }
 }
@@ -74,9 +82,16 @@ struct BegiaiApp: App {
 /// Ensures process-global background tasks run once even if multiple scenes open (e.g. Split View
 /// on iPhone Duo's inner display).
 private final class AppRuntime {
+    private var startedWidgetSync = false
     private var startedTransactions = false
     private var startedReview = false
     private var runningFollowLoop = false
+
+    func claimWidgetSync() -> Bool {
+        guard !startedWidgetSync else { return false }
+        startedWidgetSync = true
+        return true
+    }
 
     func claimTransactionListener() -> Bool {
         guard !startedTransactions else { return false }
