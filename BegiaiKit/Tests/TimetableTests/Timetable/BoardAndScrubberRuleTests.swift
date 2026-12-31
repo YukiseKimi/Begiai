@@ -161,7 +161,9 @@ struct GeneratedBoardCase: Sendable, CustomTestStringConvertible {
     let day: ServiceDate
     let station: Int
     let timetable: Timetable
+}
 
+extension GeneratedBoardCase {
     init(number: Int, random: inout SplitMix64) {
         self.number = number
         if Int.random(in: 0..<4, using: &random) == 0 {

@@ -12,9 +12,6 @@ struct StationBoard: View {
     /// Optional fixed-anchor timeline tick; when provided, `onChange` keys on `tick` instead of
     /// `now` so redraws never trigger another fetch.
     var tick: Date?
-    /// Optional line-selection callback for hosts outside the Map panel (such as `DiagramSheet`).
-    /// When nil, tapping a line opens it via `MapPanelRouter`.
-    var onSelectLine: ((Int) -> Void)?
     /// The next departures, the same array while they stay the same, so the board compares
     /// them cheaply each second.
     @State private var departures: [Departure] = []
@@ -36,7 +33,7 @@ struct StationBoard: View {
             VStack(alignment: .leading, spacing: 16) {
                 LEDBoard(departures: departures, now: now)
                 if servingLines.count >= 2 {
-                    StationChangesSection(lines: servingLines, onSelectLine: onSelectLine)
+                    StationChangesSection(lines: servingLines)
                 }
             }
             .padding(.bottom, 12)
@@ -52,6 +49,21 @@ struct StationBoard: View {
     }
 }
 
+/// Routes a serving-line tap from an interchange station board outside the Map panel (such as
+/// `LineDiagramTab`) without forwarding closures through intermediate views.
+@Observable
+final class StationLineRouter {
+    @ObservationIgnored var onSelectLine: ((Int) -> Void)?
+
+    func selectLine(_ line: Int) {
+        onSelectLine?(line)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var stationLineRouter: StationLineRouter?
+}
+
 private struct StationChangeLine: Identifiable, Equatable {
     let id: Int
     let name: String
@@ -60,7 +72,6 @@ private struct StationChangeLine: Identifiable, Equatable {
 /// Transfer lines serving an interchange station, shown below the LED departure board.
 private struct StationChangesSection: View {
     let lines: [StationChangeLine]
-    let onSelectLine: ((Int) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -71,7 +82,7 @@ private struct StationChangesSection: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 8) {
                 ForEach(lines) { line in
-                    ChangeLineButton(line: line, onSelectLine: onSelectLine)
+                    ChangeLineButton(line: line)
                 }
             }
         }
@@ -81,15 +92,17 @@ private struct StationChangesSection: View {
 
 private struct ChangeLineButton: View {
     let line: StationChangeLine
-    let onSelectLine: ((Int) -> Void)?
     @Environment(\.linePalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.mapPanelRouter) private var mapPanelRouter
+    @Environment(\.stationLineRouter) private var stationLineRouter
+    @Environment(\.pageClose) private var pageClose
 
     var body: some View {
         Button {
-            if let onSelectLine {
-                onSelectLine(line.id)
+            if let stationLineRouter {
+                stationLineRouter.selectLine(line.id)
+                pageClose?()
             } else {
                 mapPanelRouter?.openLine(line.id)
             }

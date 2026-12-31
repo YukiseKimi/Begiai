@@ -57,6 +57,7 @@ nonisolated struct StationEntityQuery: EntityStringQuery, Sendable {
 
         // Starred stations come first in the same order as the app.
         for name in starredOrdered where engine.stationIndexByName[name] != nil {
+            try Task.checkCancellation()
             if included.insert(name).inserted {
                 result.append(StationEntity(id: name, name: name, isStarred: true))
             }
@@ -73,6 +74,7 @@ nonisolated struct StationEntityQuery: EntityStringQuery, Sendable {
             }
 
         for index in remaining {
+            try Task.checkCancellation()
             let name = engine.stationNames[index]
             if included.insert(name).inserted {
                 result.append(StationEntity(id: name, name: name, isStarred: false))
@@ -107,6 +109,7 @@ nonisolated enum WidgetTimetableLoader: Sendable {
         guard let bundled = Bundle.main.url(forResource: "timetable", withExtension: "json") else { return nil }
         let candidates = await SharedWidgetStore.timetableCandidates(bundled: bundled)
         for url in candidates {
+            guard !Task.isCancelled else { return nil }
             if let data = try? Data(contentsOf: url),
                 let timetable = try? JSONDecoder().decode(Timetable.self, from: data),
                 (try? timetable.check()) != nil
@@ -210,26 +213,23 @@ struct StarredStationWidgetView: View {
             if let stationName = entry.snapshot.stationName {
                 switch family {
                 case .systemMedium:
-                    MediumStationView(
-                        stationName: stationName,
-                        departures: Array(entry.snapshot.departures.prefix(4)),
-                        referenceDate: entry.date
-                    )
+                    MediumStationView(stationName: stationName, departures: entry.snapshot.departures)
                 default:
-                    SmallStationView(
-                        stationName: stationName,
-                        departures: Array(entry.snapshot.departures.prefix(3)),
-                        referenceDate: entry.date
-                    )
+                    SmallStationView(stationName: stationName, departures: entry.snapshot.departures)
                 }
             } else {
                 EmptyStationWidgetView(compact: family == .systemSmall)
             }
         }
+        .environment(\.widgetReferenceDate, entry.date)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetURL(entry.snapshot.linkURL)
         .containerBackground(.fill.tertiary, for: .widget)
     }
+}
+
+extension EnvironmentValues {
+    @Entry var widgetReferenceDate: Date = .distantPast
 }
 
 private struct StationWidgetHeader: View {
@@ -262,7 +262,6 @@ private struct StationWidgetHeader: View {
 private struct SmallStationView: View {
     let stationName: String
     let departures: [StationWidgetDeparture]
-    let referenceDate: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -275,8 +274,8 @@ private struct SmallStationView: View {
                 Spacer(minLength: 0)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(departures) { departure in
-                        SmallDepartureRow(departure: departure, referenceDate: referenceDate)
+                    ForEach(departures.prefix(3)) { departure in
+                        SmallDepartureRow(departure: departure)
                     }
                 }
                 Spacer(minLength: 0)
@@ -287,7 +286,6 @@ private struct SmallStationView: View {
 
 private struct SmallDepartureRow: View {
     let departure: StationWidgetDeparture
-    let referenceDate: Date
 
     var body: some View {
         HStack(spacing: 6) {
@@ -295,40 +293,48 @@ private struct SmallDepartureRow: View {
                 .fill(Color(lineSlot: departure.colourSlot))
                 .frame(width: 3)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: departure.destination)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                HStack(spacing: 4) {
-                    Text(verbatim: departure.time.vilniusTime)
-                        .font(.caption2.weight(.medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                    if departure.tomorrow {
-                        Text(.widgetTomorrow)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    } else if departure.time.timeIntervalSince(referenceDate) <= 3600 {
-                        Spacer(minLength: 2)
-                        WidgetCountdown(departureTime: departure.time, referenceDate: referenceDate)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.primary)
-                    }
-                }
-            }
+            SmallDepartureDetails(departure: departure)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
 }
 
+private struct SmallDepartureDetails: View {
+    let departure: StationWidgetDeparture
+    @Environment(\.widgetReferenceDate) private var referenceDate
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: departure.destination)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.tail)
+            HStack(spacing: 4) {
+                Text(verbatim: departure.time.vilniusTime)
+                    .font(.caption2.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                if departure.tomorrow {
+                    Text(.widgetTomorrow)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else if departure.time.timeIntervalSince(referenceDate) <= 3600 {
+                    Spacer(minLength: 2)
+                    WidgetCountdown(departureTime: departure.time, referenceDate: referenceDate)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.primary)
+                }
+            }
+        }
+    }
+}
+
 private struct MediumStationView: View {
     let stationName: String
     let departures: [StationWidgetDeparture]
-    let referenceDate: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -341,8 +347,8 @@ private struct MediumStationView: View {
                 Spacer(minLength: 0)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(departures) { departure in
-                        MediumDepartureRow(departure: departure, referenceDate: referenceDate)
+                    ForEach(departures.prefix(4)) { departure in
+                        MediumDepartureRow(departure: departure)
                     }
                 }
                 Spacer(minLength: 0)
@@ -353,7 +359,7 @@ private struct MediumStationView: View {
 
 private struct MediumDepartureRow: View {
     let departure: StationWidgetDeparture
-    let referenceDate: Date
+    @Environment(\.widgetReferenceDate) private var referenceDate
 
     var body: some View {
         HStack(spacing: 8) {

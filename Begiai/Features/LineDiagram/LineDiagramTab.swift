@@ -10,6 +10,9 @@ struct LineDiagramTab: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Kept above the size-class branch so folding/unfolding iPhone Duo preserves the diagram state.
     @State private var diagramState = LineDiagramState()
+    /// Stable router for selecting a transfer line from an open station sheet or column without
+    /// forwarding closures or mutating the presenting sheet binding directly.
+    @State private var lineRouter = StationLineRouter()
     @SceneStorage(ChosenLine.key) private var sceneChosenName = ""
     @AppStorage(ChosenLine.key) private var persistedChosenName = ""
 
@@ -30,13 +33,11 @@ struct LineDiagramTab: View {
                         .safeAreaPadding(.trailing, insets.trailing)
                     } panel: {
                         if let station = selection {
-                            DiagramSheet(engine: engine, station: station) { line in
-                                selectLine(line, in: engine)
-                            }
-                            // Close clears the page open in the column.
-                            .environment(\.pageClose, .station($selection))
-                            // A new station starts its board afresh, as a new sheet does.
-                            .id(station)
+                            DiagramSheet(engine: engine, station: station)
+                                // Close clears the page open in the column.
+                                .environment(\.pageClose, .station($selection))
+                                // A new station starts its board afresh, as a new sheet does.
+                                .id(station)
                         }
                     }
                 } else {
@@ -48,22 +49,21 @@ struct LineDiagramTab: View {
             // The sheet holds the page only on a narrow screen: a fold or an unfold moves the page
             // between the sheet and the column, and the dismissed sheet does not close it.
             .sheet(item: $selection[shownIf: !inColumn].asStationSheet) { item in
-                DiagramSheetContent(engine: engine, station: item.id) { line in
-                    selectLine(line, in: engine)
+                DiagramSheetContent(engine: engine, station: item.id)
+                    .presentationDetents([.medium, .large])
+            }
+            .environment(\.stationLineRouter, lineRouter)
+            .onChange(of: store.revision, initial: true) {
+                lineRouter.onSelectLine = { line in
+                    guard let current = store.engine, current.timetable.lines.indices.contains(line) else { return }
+                    let name = current.timetable.lines[line].name
+                    sceneChosenName = name
+                    persistedChosenName = name
                 }
-                .presentationDetents([.medium, .large])
             }
         } else {
             TimetableUnavailable(state: store.state)
         }
-    }
-
-    private func selectLine(_ line: Int, in engine: MotionEngine) {
-        guard engine.timetable.lines.indices.contains(line) else { return }
-        let name = engine.timetable.lines[line].name
-        sceneChosenName = name
-        persistedChosenName = name
-        selection = nil
     }
 
     /// True where the page opens in a column rather than a sheet.
@@ -115,11 +115,10 @@ private enum ChosenLine {
 private struct DiagramSheetContent: View {
     let engine: MotionEngine
     let station: Int
-    var onSelectLine: ((Int) -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        DiagramSheet(engine: engine, station: station, onSelectLine: onSelectLine)
+        DiagramSheet(engine: engine, station: station)
             .environment(\.pageClose, .dismiss(dismiss))
     }
 }

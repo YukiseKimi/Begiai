@@ -7,7 +7,6 @@ import SwiftUI
 struct DiagramSheet: View {
     let engine: MotionEngine
     let station: Int
-    var onSelectLine: ((Int) -> Void)?
     @Environment(\.timeSource) private var time
     @Query private var stars: [Star]
 
@@ -16,8 +15,7 @@ struct DiagramSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             StationHeader(name: name, starred: stars.names(.station).contains(name), exit: .close)
             TimelineView(.periodic(from: Self.tickStart, by: 1)) { context in
-                StationBoard(
-                    engine: engine, station: station, now: time.now, tick: context.date, onSelectLine: onSelectLine)
+                StationBoard(engine: engine, station: station, now: time.now, tick: context.date)
             }
         }
         .padding(.top)
