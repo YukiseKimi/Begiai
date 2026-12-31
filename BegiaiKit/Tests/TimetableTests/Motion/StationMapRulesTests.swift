@@ -197,4 +197,125 @@ struct StationMapRulesTests {
             }
         }
     }
+
+    @Test func staticObstaclesBuildsTapSquaresAndLabelRectsInsideSightOnly() {
+        let sight = StationMapRules.obstacleSight(for: CGSize(width: 400, height: 800))
+        let inView = CGPoint(x: 120, y: 200)
+        let inPadding = CGPoint(x: -50, y: 300)
+        let offScreen = CGPoint(x: 550, y: 200)
+        let labelSize = CGSize(width: 72, height: 14)
+        let dotRadius = StationMapRules.dotRadius(interchange: true, chosen: false)
+
+        let obstacles = StationMapRules.staticObstacles(
+            stationCentres: [inView, inPadding, offScreen],
+            stationTapSize: 30,
+            labels: [
+                .init(centre: inView, textSize: labelSize, dotRadius: dotRadius),
+                .init(centre: offScreen, textSize: labelSize, dotRadius: dotRadius),
+            ],
+            in: sight
+        )
+
+        #expect(obstacles.count == 3)
+        #expect(obstacles[0] == CGRect(x: 105, y: 185, width: 30, height: 30))
+        #expect(obstacles[1] == CGRect(x: -65, y: 285, width: 30, height: 30))
+        #expect(obstacles[2] == StationMapRules.labelObstacle(centre: inView, textSize: labelSize, dotRadius: dotRadius))
+
+        // Cached static obstacles steer train labels away from the station name just like live obstacles.
+        let trainCentre = CGPoint(x: 70, y: obstacles[2].midY)
+        let placed = LabelPlacer.place(
+            [.init(centre: trainCentre, size: CGSize(width: 60, height: 16))],
+            gaps: LabelPlacer.Gaps(horizontal: 22, vertical: 18),
+            obstacles: obstacles
+        )
+        #expect(placed == [.left])
+    }
+
+    @Test func staticObstacleCacheReusesExactMatchAndInvalidatesOnAnySnapshotChange() {
+        let baseKey = StationMapRules.ObstacleCacheKey(
+            centerLatitude: 54.6872,
+            centerLongitude: 25.2797,
+            distance: 18_000,
+            heading: 12.5,
+            pitch: 0,
+            mapSize: CGSize(width: 400, height: 800),
+            revision: 3,
+            cityZoom: true,
+            selectedStation: 1,
+            dynamicTypeToken: 4
+        )
+        let cachedRects = [CGRect(x: 100, y: 200, width: 30, height: 30)]
+        let cache = StationMapRules.StaticObstacleCache(key: baseKey, obstacles: cachedRects, usedLiveProjection: true)
+
+        #expect(cache.obstacles(for: baseKey) == cachedRects)
+
+        let mutatedKeys: [StationMapRules.ObstacleCacheKey] = [
+            .init(
+                centerLatitude: 54.69, centerLongitude: 25.2797, distance: 18_000, heading: 12.5, pitch: 0,
+                mapSize: CGSize(width: 400, height: 800), revision: 3, cityZoom: true, selectedStation: 1,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.29, distance: 18_000, heading: 12.5, pitch: 0,
+                mapSize: CGSize(width: 400, height: 800), revision: 3, cityZoom: true, selectedStation: 1,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.2797, distance: 19_000, heading: 12.5, pitch: 0,
+                mapSize: CGSize(width: 400, height: 800), revision: 3, cityZoom: true, selectedStation: 1,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.2797, distance: 18_000, heading: 12.7, pitch: 0,
+                mapSize: CGSize(width: 400, height: 800), revision: 3, cityZoom: true, selectedStation: 1,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.2797, distance: 18_000, heading: 12.5, pitch: 45,
+                mapSize: CGSize(width: 400, height: 800), revision: 3, cityZoom: true, selectedStation: 1,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.2797, distance: 18_000, heading: 12.5, pitch: 0,
+                mapSize: CGSize(width: 430, height: 800), revision: 3, cityZoom: true, selectedStation: 1,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.2797, distance: 18_000, heading: 12.5, pitch: 0,
+                mapSize: CGSize(width: 400, height: 800), revision: 4, cityZoom: true, selectedStation: 1,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.2797, distance: 18_000, heading: 12.5, pitch: 0,
+                mapSize: CGSize(width: 400, height: 800), revision: 3, cityZoom: false, selectedStation: 1,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.2797, distance: 18_000, heading: 12.5, pitch: 0,
+                mapSize: CGSize(width: 400, height: 800), revision: 3, cityZoom: true, selectedStation: nil,
+                dynamicTypeToken: 4),
+            .init(
+                centerLatitude: 54.6872, centerLongitude: 25.2797, distance: 18_000, heading: 12.5, pitch: 0,
+                mapSize: CGSize(width: 400, height: 800), revision: 3, cityZoom: true, selectedStation: 1,
+                dynamicTypeToken: 5),
+        ]
+
+        for mutated in mutatedKeys {
+            #expect(cache.obstacles(for: mutated) == nil)
+        }
+    }
+
+    @Test func staticObstacleCacheRejectsFirstFrameFallbackProjection() {
+        let key = StationMapRules.ObstacleCacheKey(
+            centerLatitude: 54.6872,
+            centerLongitude: 25.2797,
+            distance: 18_000,
+            heading: 0,
+            pitch: 0,
+            mapSize: CGSize(width: 400, height: 800),
+            revision: 1,
+            cityZoom: true,
+            selectedStation: nil,
+            dynamicTypeToken: 3
+        )
+        let fallbackCache = StationMapRules.StaticObstacleCache(
+            key: key,
+            obstacles: [CGRect(x: 100, y: 200, width: 30, height: 30)],
+            usedLiveProjection: false
+        )
+
+        #expect(fallbackCache.obstacles(for: key) == nil)
+    }
 }
