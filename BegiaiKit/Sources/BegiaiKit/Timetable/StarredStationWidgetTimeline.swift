@@ -58,6 +58,16 @@ public struct StationWidgetTimelineEntry: Equatable, Sendable {
     }
 }
 
+/// When WidgetKit should refresh the starred-station timeline next.
+public enum StationWidgetReloadPolicy: Equatable, Sendable {
+    /// No configured or starred station could be resolved; wait for the main app to trigger a reload.
+    case never
+    /// Refresh at a specific date (used when no future departures exist before the next Vilnius midnight).
+    case after(Date)
+    /// Refresh once WidgetKit reaches the end of the scheduled timeline entries.
+    case atEnd
+}
+
 /// Builds offline WidgetKit timelines for a starred or configured station straight from the
 /// timetable, advancing entries at departure boundaries, Vilnius midnight, and hourly cadence
 /// so WidgetKit updates right when a train leaves without burning refresh budget.
@@ -151,6 +161,22 @@ public enum StarredStationWidgetTimeline: Sendable {
             }
         }
         return timeline
+    }
+
+    /// Chooses when WidgetKit should next refresh the widget for a generated timeline at `now`.
+    public static func reloadPolicy(
+        for entries: [StationWidgetTimelineEntry],
+        at now: Date
+    ) -> StationWidgetReloadPolicy {
+        if entries.first?.snapshot.stationName == nil {
+            // The main app calls `WidgetSync.reloadStationWidgets()` when a station is starred.
+            return .never
+        }
+        if entries.last.map({ $0.date <= now }) ?? true {
+            let nextMidnight = ServiceDate(now).adding(days: 1).midnight
+            return .after(max(nextMidnight, now.addingTimeInterval(3600)))
+        }
+        return .atEnd
     }
 
     private static func buildSnapshot(

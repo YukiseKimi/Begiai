@@ -105,19 +105,42 @@ struct SelectStationIntent: WidgetConfigurationIntent {
 // MARK: - Offline Timetable Loader
 
 nonisolated enum WidgetTimetableLoader: Sendable {
-    static func loadEngine() async -> MotionEngine? {
+    private static let cache = Cache()
+
+    static func loadEngine(allowCache: Bool = true) async -> MotionEngine? {
         guard let bundled = Bundle.main.url(forResource: "timetable", withExtension: "json") else { return nil }
-        let candidates = await SharedWidgetStore.timetableCandidates(bundled: bundled)
-        for url in candidates {
-            guard !Task.isCancelled else { return nil }
-            if let data = try? Data(contentsOf: url),
-                let timetable = try? JSONDecoder().decode(Timetable.self, from: data),
-                (try? timetable.check()) != nil
-            {
-                return MotionEngine(timetable: timetable)
+        return await cache.load(bundled: bundled, allowCache: allowCache)
+    }
+
+    /// Keeps the most recently decoded engine in memory for a short window so widget configuration
+    /// search keystrokes do not re-read and re-decode `timetable.json`, without touching file
+    /// timestamp APIs. Explicit timeline reloads pass `allowCache: false` so newly downloaded feeds
+    /// take effect immediately.
+    private actor Cache {
+        private static let lifetime: Duration = .seconds(60)
+        private var cached: (loadedAt: ContinuousClock.Instant, engine: MotionEngine)?
+
+        func load(bundled: URL, allowCache: Bool) async -> MotionEngine? {
+            if allowCache, let cached, cached.loadedAt.duration(to: ContinuousClock.now) < Self.lifetime {
+                return cached.engine
             }
+            let candidates = await SharedWidgetStore.timetableCandidates(bundled: bundled)
+            if allowCache, let cached, cached.loadedAt.duration(to: ContinuousClock.now) < Self.lifetime {
+                return cached.engine
+            }
+            for url in candidates {
+                guard !Task.isCancelled else { return nil }
+                if let data = try? Data(contentsOf: url),
+                    let timetable = try? JSONDecoder().decode(Timetable.self, from: data),
+                    (try? timetable.check()) != nil
+                {
+                    let engine = MotionEngine(timetable: timetable)
+                    cached = (ContinuousClock.now, engine)
+                    return engine
+                }
+            }
+            return nil
         }
-        return nil
     }
 }
 
@@ -135,7 +158,7 @@ nonisolated struct StarredStationProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: SelectStationIntent, in context: Context) async -> StationWidgetEntry {
         let now = Date.now
-        let configuredName = await configuration.station?.name
+        let configuredName = configuration.station?.name
         if context.isPreview, configuredName == nil, SharedWidgetStore.readStarredStations().isEmpty {
             return StationWidgetEntry(date: now, snapshot: .placeholder(at: now))
         }
@@ -155,32 +178,29 @@ nonisolated struct StarredStationProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: SelectStationIntent, in context: Context) async -> Timeline<StationWidgetEntry> {
         let now = Date.now
-        let configuredName = await configuration.station?.name
-        guard let engine = await WidgetTimetableLoader.loadEngine() else {
+        let configuredName = configuration.station?.name
+        guard let engine = await WidgetTimetableLoader.loadEngine(allowCache: false) else {
             return Timeline(
                 entries: [StationWidgetEntry(date: now, snapshot: .empty)],
                 policy: .after(now.addingTimeInterval(3600))
             )
         }
         let starred = SharedWidgetStore.readStarredStations()
-        let entries = StarredStationWidgetTimeline.entries(
+        let rawEntries = StarredStationWidgetTimeline.entries(
             for: configuredName,
             starredStations: starred,
             engine: engine,
             from: now,
             limit: 5,
             maxEntries: 16
-        ).map { StationWidgetEntry(date: $0.date, snapshot: $0.snapshot) }
-        let policy: TimelineReloadPolicy
-        if entries.first?.snapshot.stationName == nil {
-            // The main app calls `WidgetSync.reloadStationWidgets()` when a station is starred.
-            policy = .never
-        } else if entries.last.map({ $0.date <= now }) ?? true {
-            let nextMidnight = ServiceDate(now).adding(days: 1).midnight
-            policy = .after(max(nextMidnight, now.addingTimeInterval(3600)))
-        } else {
-            policy = .atEnd
-        }
+        )
+        let entries = rawEntries.map { StationWidgetEntry(date: $0.date, snapshot: $0.snapshot) }
+        let policy: TimelineReloadPolicy =
+            switch StarredStationWidgetTimeline.reloadPolicy(for: rawEntries, at: now) {
+            case .never: .never
+            case .after(let date): .after(date)
+            case .atEnd: .atEnd
+            }
         return Timeline(entries: entries, policy: policy)
     }
 }

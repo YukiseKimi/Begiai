@@ -207,7 +207,7 @@ struct TrainsMap: View {
                     selection = nil
                     return true
                 } unlessDoubleTap: {
-                    if panelHeight != .peek { panelHeight = .peek }
+                    if selection == nil, panelHeight != .peek { panelHeight = .peek }
                 }
             )
             .mapStyle(
@@ -1110,8 +1110,13 @@ private struct MapTap: UIGestureRecognizerRepresentable {
                 waiting?.cancel()
                 return false
             }
-            // A train or a station takes its own taps.
-            return !sequence(first: touch.view, next: { $0?.superview }).contains { $0 is MKAnnotationView }
+            // A train or a station takes its own taps — cancel any pending panel lowering too so
+            // tapping a marker within the double-tap window never collapses the page it opens.
+            if sequence(first: touch.view, next: { $0?.superview }).contains(where: { $0 is MKAnnotationView }) {
+                waiting?.cancel()
+                return false
+            }
+            return true
         }
 
         func gestureRecognizer(

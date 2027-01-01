@@ -50,6 +50,9 @@ repeat the journey with `script/test.sh journey`.
 Run journeys on one simulator at a time: two at once overload this Mac, and tests then fail on
 late pages or the 2-minute limit.
 
+Keep WidgetKit reload policy and other branching logic in `BegiaiKit` (tested headlessly), and
+assert exact prefix/oracle equality—not just count or ordering—in property tests.
+
 ## Conventions
 
 - When you offer numbered options, give each a one-line recommendation and keep the numbers
