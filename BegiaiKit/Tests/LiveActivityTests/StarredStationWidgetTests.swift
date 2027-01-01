@@ -192,6 +192,39 @@ struct StarredStationWidgetTests {
         #expect(entries[2].snapshot.departures.first?.time == Self.vilnius(2026, 11, 17, 8, 45))
     }
 
+    @Test func reloadPolicyCoversEmptyIdleAndActiveTimelines() {
+        let engine = MotionEngine(timetable: Self.makeTimetable(feedDate: 20_261_117))
+
+        // Unresolvable / unstarred station -> .never (main app reloads on star change).
+        let morning = Self.vilnius(2026, 11, 17, 7, 50)
+        let emptyEntries = StarredStationWidgetTimeline.entries(for: nil, starredStations: [], engine: engine, from: morning)
+        #expect(StarredStationWidgetTimeline.reloadPolicy(for: emptyEntries, at: morning) == .never)
+
+        // Active station with upcoming departures -> .atEnd.
+        let activeEntries = StarredStationWidgetTimeline.entries(
+            for: "Vilnius", starredStations: [], engine: engine, from: morning
+        )
+        #expect(StarredStationWidgetTimeline.reloadPolicy(for: activeEntries, at: morning) == .atEnd)
+
+        // Terminal station with no departures earlier in the day -> .after(nextMidnight).
+        let midday = Self.vilnius(2026, 11, 17, 12, 0)
+        let middayIdle = StarredStationWidgetTimeline.entries(for: "Kaunas", starredStations: [], engine: engine, from: midday)
+        #expect(middayIdle.count == 1)
+        #expect(
+            StarredStationWidgetTimeline.reloadPolicy(for: middayIdle, at: midday)
+                == .after(Self.vilnius(2026, 11, 18, 0, 0))
+        )
+
+        // Terminal station late at night (within 1h of midnight) -> .after(now + 3600).
+        let lateNight = Self.vilnius(2026, 11, 17, 23, 30)
+        let lateIdle = StarredStationWidgetTimeline.entries(for: "Kaunas", starredStations: [], engine: engine, from: lateNight)
+        #expect(lateIdle.count == 1)
+        #expect(
+            StarredStationWidgetTimeline.reloadPolicy(for: lateIdle, at: lateNight)
+                == .after(lateNight.addingTimeInterval(3600))
+        )
+    }
+
     @Test func overnightRolloverFlipsTomorrowFlagAtVilniusMidnight() throws {
         let engine = MotionEngine(timetable: Self.makeTimetable(feedDate: 20_261_117))
         let lateEvening = Self.vilnius(2026, 11, 17, 23, 30)

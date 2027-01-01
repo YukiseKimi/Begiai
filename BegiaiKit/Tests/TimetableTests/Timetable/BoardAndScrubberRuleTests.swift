@@ -17,13 +17,30 @@ struct BoardAndScrubberRuleTests {
         for now in moments {
             let today = ServiceDate(now)
             let nextMidnight = today.adding(days: 1).midnight
-            let reference = engine.departures(from: boardCase.station, at: now, limit: 8)
+            let expected = Self.expectedDepartures(
+                from: boardCase.station, in: boardCase.timetable, engine: engine, at: now, today: today
+            )
+            let fullBoard = engine.departures(from: boardCase.station, at: now, limit: Int.max)
+
+            #expect(
+                fullBoard.count == expected.count,
+                "\(boardCase): at \(now) expected \(expected.count) total departures, got \(fullBoard.count)"
+            )
+            #expect(
+                Set(fullBoard.map(\.id)) == Set(expected.map(\.id)),
+                "\(boardCase): at \(now) full board IDs disagreed with timetable oracle"
+            )
+            #expect(
+                fullBoard.map(\.time) == expected.map(\.time),
+                "\(boardCase): at \(now) full board departure times disagreed with timetable oracle"
+            )
 
             for limit in limits {
                 let board = engine.departures(from: boardCase.station, at: now, limit: limit)
+                let expectedPrefix = Array(fullBoard.prefix(limit))
                 #expect(
-                    board.count <= limit,
-                    "\(boardCase): at \(now) with limit \(limit) expected at most \(limit) rows, got \(board.count)"
+                    board == expectedPrefix,
+                    "\(boardCase): at \(now) with limit \(limit) board disagreed with fullBoard.prefix(\(limit))"
                 )
 
                 var previousTime: Date?
@@ -51,15 +68,33 @@ struct BoardAndScrubberRuleTests {
                     )
                     previousTime = departure.time
                 }
+            }
+        }
+    }
 
-                if limit == 1 {
-                    #expect(
-                        board.first?.time == reference.first?.time,
-                        "\(boardCase): limit=1 fast path disagreed with limit=8 at \(now)"
-                    )
+    private static func expectedDepartures(
+        from station: Int,
+        in timetable: Timetable,
+        engine: MotionEngine,
+        at now: Date,
+        today: ServiceDate
+    ) -> [(id: Departure.ID, time: Date)] {
+        var rows: [(id: Departure.ID, time: Date)] = []
+        for day in [today.adding(days: -1), today, today.adding(days: 1)] {
+            let zero = day.timetableZero
+            for tripIndex in timetable.trips(on: day) {
+                let stops = timetable.trips[tripIndex].stops
+                let departures = engine.schedule(of: tripIndex).departures
+                for stopIndex in 0..<(stops.count - 1) where stops[stopIndex].station == station {
+                    let time = zero.addingTimeInterval(departures[stopIndex])
+                    if time >= now {
+                        rows.append((Departure.ID(trip: tripIndex, day: day, stop: stopIndex), time))
+                    }
                 }
             }
         }
+        rows.sort { $0.time < $1.time }
+        return rows
     }
 
     @Test(arguments: GeneratedCivilDay.all)
